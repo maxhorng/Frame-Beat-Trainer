@@ -9,7 +9,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Send Discord Release Notification
-        if: ${{ secrets.DISCORD_RELEASE_WEBHOOK != '' }}
         env:
           WEBHOOK_URL: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
           TAG_NAME: ${{ github.event.release.tag_name }}
@@ -18,6 +17,10 @@ jobs:
           RELEASE_BODY: ${{ github.event.release.body }}
         run: |
           node -e '
+            if (!process.env.WEBHOOK_URL) {
+              console.log("DISCORD_RELEASE_WEBHOOK secret not set; skipping notification.");
+              process.exit(0);
+            }
             const body = (process.env.RELEASE_BODY || "").slice(0, 1800);
             const payload = {
               username: "Frame Beat Trainer 更新通知",
