@@ -8,14 +8,95 @@ export interface CharacterInfo {
   accent: string;
 }
 
-export const CHARACTERS: CharacterInfo[] = ALL_SF6_CHARACTERS.map((c) => ({
-  id: c.id,
-  name: c.name,
-  title: c.zhName,
-  accent: c.accent,
-}));
+export const CHARACTERS: CharacterInfo[] = [
+  {
+    id: 'fundamentals',
+    name: 'Fundamentals',
+    title: '通用基本功',
+    accent: '#38bdf8',
+  },
+  ...ALL_SF6_CHARACTERS.map((c) => ({
+    id: c.id,
+    name: c.name,
+    title: c.zhName,
+    accent: c.accent,
+  })),
+];
 
 export const BUILTIN_COMBOS: ComboData[] = [
+  // ================= FUNDAMENTALS (UNIVERSAL DRILLS) =================
+  {
+    id: 'fundamentals-classic-anti-dp-41236',
+    characterId: 'fundamentals',
+    characterName: 'Fundamentals',
+    mode: 'classic',
+    title: '前走防昇龍串招：6 → 2MK → 41236HP (3 擊 · 28f)',
+    titleEn: 'Anti-DP Overlap Drill: 6 -> 2MK -> 41236HP',
+    difficulty: 'Beginner',
+    position: 'midscreen',
+    description:
+      '全角色通用防串招練習：前走(6)後接 2MK 取消 236HP 時，改轉半圈 41236HP 用 4 洗掉輸入緩衝區裡的 6，避免誤出 623 昇龍！',
+    tags: ['Classic', '基本功', '防串招', '41236'],
+    notes: [
+      { id: 'f1', frame: 0, buttons: ['RIGHT'], windowType: 'link', notation: '6', moveName: '前走 6 (0f)', x: 0.50, y: 0.50 },
+      { id: 'f2', frame: 14, buttons: ['DOWN', 'MK'], windowType: 'link', notation: '2MK', moveName: '蹲中腳 2MK (14f)', x: 0.62, y: 0.50 },
+      { id: 'f3', frame: 28, buttons: ['RIGHT', 'HP'], motion: '236', windowType: 'cancel', notation: '41236HP', moveName: '半圈防串招 41236HP (28f)', x: 0.76, y: 0.50 },
+    ],
+  },
+  {
+    id: 'fundamentals-classic-cancel-dr',
+    characterId: 'fundamentals',
+    characterName: 'Fundamentals',
+    mode: 'classic',
+    title: '中腳取消綠衝基本功：2MK → DR → 5HP (3 擊 · 34f)',
+    titleEn: 'Cancel Drive Rush Drill: 2MK -> DR -> 5HP',
+    difficulty: 'Beginner',
+    position: 'midscreen',
+    description:
+      '全角色通用取消綠衝節奏：2MK 命中瞬間按 PARRY（或 Classic MP+MK）取消綠衝，接著目押 5HP。',
+    tags: ['Classic', '基本功', '綠衝', 'DR'],
+    notes: [
+      { id: 'f1', frame: 0, buttons: ['DOWN', 'MK'], windowType: 'link', notation: '2MK', moveName: '蹲中腳 2MK (0f)', x: 0.50, y: 0.50 },
+      { id: 'f2', frame: 13, buttons: ['PARRY'], windowType: 'dr-cancel', notation: 'DR', moveName: '取消綠衝 PARRY / MP+MK (13f)', x: 0.64, y: 0.50 },
+      { id: 'f3', frame: 34, buttons: ['HP'], windowType: 'link', notation: '5HP', moveName: '站重拳 5HP (34f)', x: 0.78, y: 0.50 },
+    ],
+  },
+  {
+    id: 'fundamentals-classic-raw-dr',
+    characterId: 'fundamentals',
+    characterName: 'Fundamentals',
+    mode: 'classic',
+    title: '生綠衝起手基本功：PARRY 66 → 5HP (2 擊 · 20f)',
+    titleEn: 'Raw Drive Rush Drill: PARRY 66 -> 5HP',
+    difficulty: 'Intermediate',
+    position: 'midscreen',
+    description:
+      '支援「先按住 PARRY（或 MP+MK）防禦再按 66」以及高階「6 → PARRY+6」1F 生綠衝起手，在 66 衝出瞬間才開始節奏計時！',
+    tags: ['Classic', '基本功', '生綠衝', 'PARRY 66'],
+    notes: [
+      { id: 'f1', frame: 0, buttons: ['PARRY', 'RIGHT'], motion: '66', windowType: 'dr-cancel', notation: 'PARRY 66', moveName: '生綠衝 PARRY 66 (0f)', x: 0.52, y: 0.50 },
+      { id: 'f2', frame: 20, buttons: ['HP'], windowType: 'link', notation: '5HP', moveName: '站重拳 5HP (20f)', x: 0.70, y: 0.50 },
+    ],
+  },
+  {
+    id: 'fundamentals-classic-sa3-cancel',
+    characterId: 'fundamentals',
+    characterName: 'Fundamentals',
+    mode: 'classic',
+    title: '必殺取消 SA3 基本功：2MK → 236HP → 236236HP (3 擊 · 34f)',
+    titleEn: 'Special Cancel to SA3: 2MK -> 236HP -> 236236HP',
+    difficulty: 'Intermediate',
+    position: 'midscreen',
+    description:
+      '全角色通用必殺技取消 SA3 練習：善用 236HP 的第一次 236 當成 SA3 的第一圈，只要再補一次 236HP 就能輕鬆接出 236236HP！',
+    tags: ['Classic', '基本功', 'SA3', '必殺取消'],
+    notes: [
+      { id: 'f1', frame: 0, buttons: ['DOWN', 'MK'], windowType: 'link', notation: '2MK', moveName: '蹲中腳 2MK (0f)', x: 0.50, y: 0.50 },
+      { id: 'f2', frame: 14, buttons: ['RIGHT', 'HP'], motion: '236', windowType: 'cancel', notation: '236HP', moveName: '必殺 236HP (14f)', x: 0.64, y: 0.50 },
+      { id: 'f3', frame: 34, buttons: ['RIGHT', 'HP'], motion: '236', windowType: 'cancel', notation: '236236HP', moveName: 'SA3 236236HP (34f)', x: 0.78, y: 0.50 },
+    ],
+  },
+
   // ================= ED CLASSIC =================
   {
     id: 'ed-classic-simple-dream',
