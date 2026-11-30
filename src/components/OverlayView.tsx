@@ -28,6 +28,7 @@ interface OverlayViewProps {
   triggerMode: StartTriggerMode;
   playerSide: PlayerSide;
   showRecordedInputs: boolean;
+  realStickMode?: boolean;
   lowPerfMode: boolean;
   chartLayout?: ChartLayoutMode;
   approachFrames?: number;
@@ -133,6 +134,207 @@ function mirrorSet(set: Set<ActionButtonId>, isRight: boolean): Set<ActionButton
  * Shared left-side 8-way fixed directional compass ring (R = 72, btnR = 26)
  * + pixel-aligned drawMotionSlider overlay (used by both Fixed Layout and osu! Chart Mode).
  */
+function mirrorNumpadDir(dir: string, isRight: boolean): string {
+  if (!isRight) return dir;
+  const map: Record<string, string> = {
+    '1': '3', '3': '1',
+    '4': '6', '6': '4',
+    '7': '9', '9': '7',
+  };
+  return map[dir] ?? dir;
+}
+
+/**
+ * Real Stick Mode (osu! Trail):
+ * Renders the exact recorded stick trajectory from `combo.inputHistory` on the left 8-way compass:
+ * - Shrinking osu! approach circle on the upcoming stick direction before movement begins
+ * - Classic osu! white-bordered slider track connecting consecutive recorded directions
+ * - Smoothly gliding osu! slider ball following the live recorded stick position at `currentFrame`
+ */
+function drawRealStickLeftPad(
+  ctx: CanvasRenderingContext2D,
+  padX: number,
+  padY: number,
+  inputHistory: { startFrame: number; durationFrames: number; dir: string }[],
+  currentFrame: number,
+  phase: string,
+  now: number,
+  isRight: boolean,
+  lowPerfMode: boolean,
+  approachFrames: number,
+  buttonScale = 1.0,
+  solidFill = false
+) {
+  const baseRingR = 82;
+  const ringR = baseRingR * buttonScale;
+  const btnR = 30 * buttonScale;
+  const diag = ringR * Math.SQRT1_2;
+  const arrowFontPx = Math.round(20 * buttonScale);
+
+  const dirCoord: Record<string, { x: number; y: number; arrow: string }> = {
+    '5': { x: padX, y: padY, arrow: '●' },
+    '8': { x: padX, y: padY - ringR, arrow: '↑' },
+    '9': { x: padX + diag, y: padY - diag, arrow: '↗' },
+    '6': { x: padX + ringR, y: padY, arrow: '→' },
+    '3': { x: padX + diag, y: padY + diag, arrow: '↘' },
+    '2': { x: padX, y: padY + ringR, arrow: '↓' },
+    '1': { x: padX - diag, y: padY + diag, arrow: '↙' },
+    '4': { x: padX - ringR, y: padY, arrow: '←' },
+    '7': { x: padX - diag, y: padY - diag, arrow: '↖' },
+  };
+
+  // Base ghosted 8-way compass ring
+  (['8', '9', '6', '3', '2', '1', '4', '7'] as const).forEach((d) => {
+    const c = dirCoord[d];
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, btnR, 0, Math.PI * 2);
+    ctx.fillStyle = solidFill ? 'rgba(15, 23, 42, 0.92)' : 'rgba(15, 23, 42, 0.22)';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.42)';
+    ctx.font = `900 ${arrowFontPx}px system-ui, sans-serif`;
+    ctx.fillText(c.arrow, c.x, c.y);
+  });
+
+  // Effective playback frame (in waiting-first, gently loop the opening 30f of recorded stick motion)
+  const firstNonNeutral = inputHistory.find((e) => e.dir !== '5');
+  const effectiveFrame =
+    phase === 'waiting-first' && firstNonNeutral
+      ? firstNonNeutral.startFrame + ((now % 1100) / 1100) * Math.min(24, Math.max(8, firstNonNeutral.durationFrames + 12))
+      : currentFrame;
+
+  // 1. Shrinking approach ring on upcoming stick direction(s) about to start
+  const upcomingStarts: { dir: string; until: number }[] = [];
+  for (let i = 0; i < inputHistory.length; i++) {
+    const ev = inputHistory[i];
+    if (ev.dir === '5') continue;
+    const prevDir = i > 0 ? inputHistory[i - 1].dir : '5';
+    const until = ev.startFrame - effectiveFrame;
+    if (until > 0 && until <= approachFrames && prevDir === '5') {
+      upcomingStarts.push({ dir: mirrorNumpadDir(ev.dir, isRight), until });
+      if (upcomingStarts.length >= 2) break;
+    }
+  }
+  upcomingStarts.forEach(({ dir, until }, idx) => {
+    const pt = dirCoord[dir];
+    if (!pt) return;
+    const prog = 1 - Math.max(0, Math.min(approachFrames, until)) / approachFrames;
+    const appScale = 1 + (1 - prog) * 1.45;
+    const ringCol = until <= 9 ? '#facc15' : '#f472b6';
+    ctx.save();
+    ctx.globalAlpha = idx === 0 ? 1 : 0.65;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, btnR * appScale, 0, Math.PI * 2);
+    ctx.strokeStyle = ringCol;
+    ctx.lineWidth = idx === 0 ? 4.5 : 3;
+    if (!lowPerfMode && idx === 0) {
+      ctx.shadowColor = ringCol;
+      ctx.shadowBlur = 14;
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  });
+
+  // 2. osu! slider track for active + immediate recorded directional path
+  const trailPts: { x: number; y: number; dir: string }[] = [];
+  for (let i = 0; i < inputHistory.length; i++) {
+    const ev = inputHistory[i];
+    if (ev.dir === '5') continue;
+    const evEnd = ev.startFrame + Math.max(1, ev.durationFrames);
+    if (evEnd >= effectiveFrame - 6 && ev.startFrame <= effectiveFrame + 16) {
+      const md = mirrorNumpadDir(ev.dir, isRight);
+      const pt = dirCoord[md];
+      if (pt && (trailPts.length === 0 || trailPts[trailPts.length - 1].dir !== md)) {
+        trailPts.push({ x: pt.x, y: pt.y, dir: md });
+      }
+    }
+  }
+
+  const trailColor = '#f472b6';
+  if (trailPts.length >= 2) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    // Outer white border (exact same osu! slider track style as drawMotionSlider)
+    ctx.beginPath();
+    ctx.moveTo(trailPts[0].x, trailPts[0].y);
+    for (let i = 1; i < trailPts.length; i++) ctx.lineTo(trailPts[i].x, trailPts[i].y);
+    ctx.lineWidth = 60 * buttonScale;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.stroke();
+    // Inner dark track body
+    ctx.lineWidth = 52 * buttonScale;
+    ctx.strokeStyle = 'rgba(10, 14, 24, 0.88)';
+    ctx.stroke();
+    // Neon inner glow track
+    ctx.lineWidth = 44 * buttonScale;
+    ctx.strokeStyle = trailColor + '38';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 3. Gliding osu! slider ball at live recorded stick position (interpolated smoothly)
+  let activeIdx = -1;
+  for (let i = 0; i < inputHistory.length; i++) {
+    const ev = inputHistory[i];
+    if (effectiveFrame >= ev.startFrame && effectiveFrame <= ev.startFrame + Math.max(1, ev.durationFrames)) {
+      activeIdx = i;
+      break;
+    }
+  }
+  if (activeIdx !== -1) {
+    const ev = inputHistory[activeIdx];
+    const curDir = mirrorNumpadDir(ev.dir, isRight);
+    const curPt = dirCoord[curDir] ?? dirCoord['5'];
+    let bx = curPt.x;
+    let by = curPt.y;
+    const nextEv = inputHistory[activeIdx + 1];
+    if (nextEv && nextEv.dir !== '5' && ev.dir !== '5') {
+      const evEnd = ev.startFrame + Math.max(1, ev.durationFrames);
+      const remain = evEnd - effectiveFrame;
+      if (remain <= 2.5 && remain >= 0) {
+        const nextPt = dirCoord[mirrorNumpadDir(nextEv.dir, isRight)] ?? curPt;
+        const t = 1 - remain / 2.5;
+        bx = curPt.x + (nextPt.x - curPt.x) * t;
+        by = curPt.y + (nextPt.y - curPt.y) * t;
+      }
+    }
+    if (curDir !== '5') {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(bx, by, 26 * buttonScale, 0, Math.PI * 2);
+      ctx.fillStyle = trailColor;
+      if (!lowPerfMode) {
+        ctx.shadowColor = trailColor;
+        ctx.shadowBlur = 16;
+      }
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      ctx.fillStyle = '#090d16';
+      ctx.font = `900 ${Math.round(18 * buttonScale)}px system-ui, sans-serif`;
+      ctx.fillText(curPt.arrow, bx, by);
+      ctx.restore();
+    }
+  }
+
+  // Subtle badge below compass
+  ctx.save();
+  ctx.fillStyle = 'rgba(10, 14, 24, 0.82)';
+  ctx.beginPath();
+  ctx.roundRect(padX - 58, padY + ringR + btnR + 10, 116, 22, 11);
+  ctx.fill();
+  ctx.fillStyle = '#f472b6';
+  ctx.font = '800 11px system-ui, sans-serif';
+  ctx.fillText('REAL STICK · osu!', padX, padY + ringR + btnR + 21);
+  ctx.restore();
+}
+
 function drawFixedLeftPad(
   ctx: CanvasRenderingContext2D,
   padX: number,
@@ -399,7 +601,8 @@ function drawOsuChartBoard(
   buttonScale = 1.0,
   offsets?: OverlayOffsets,
   outBoxes?: Partial<Record<DragBlockKey, DragBox>>,
-  solidFill = false
+  solidFill = false,
+  realStickHistory?: { startFrame: number; durationFrames: number; dir: string }[]
 ) {
   // 1.5x larger osu! note circles scaled by user buttonScale and clamped cleanly for 1080px+ widths
   const baseR = Math.max(42, Math.min(54, w * 0.038));
@@ -421,8 +624,12 @@ function drawOsuChartBoard(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Left side: identical to Fixed Layout
-  drawFixedLeftPad(ctx, padX, padY, notes, visible, activeIdx, currentFrame, phase, now, isRight, lowPerfMode, approachFrames, buttonScale, solidFill);
+  // Left side: Real Stick osu! trail when enabled & history available, else standard 8-way compass
+  if (realStickHistory && realStickHistory.length > 0) {
+    drawRealStickLeftPad(ctx, padX, padY, realStickHistory, currentFrame, phase, now, isRight, lowPerfMode, approachFrames, buttonScale, solidFill);
+  } else {
+    drawFixedLeftPad(ctx, padX, padY, notes, visible, activeIdx, currentFrame, phase, now, isRight, lowPerfMode, approachFrames, buttonScale, solidFill);
+  }
 
   // Right side: rolling 2-row half-board refilling (4 columns x up to 4 rows = 16 slots)
   // Top half (slots 0..7):  topBlock    = Math.floor((activeRow + 1) / 4) * 2
@@ -675,7 +882,8 @@ function drawFixedBoard(
   buttonScale = 1.0,
   offsets?: OverlayOffsets,
   outBoxes?: Partial<Record<DragBlockKey, DragBox>>,
-  solidFill = false
+  solidFill = false,
+  realStickHistory?: { startFrame: number; durationFrames: number; dir: string }[]
 ) {
   const baseR = Math.max(30, Math.min(42, w * 0.026));
   const R = Math.max(22, Math.min(56, baseR * buttonScale));
@@ -753,8 +961,12 @@ function drawFixedBoard(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Left side: shared 8-way compass ring + drawMotionSlider overlay
-  drawFixedLeftPad(ctx, padX, padY, notes, visible, activeIdx, currentFrame, phase, now, isRight, lowPerfMode, approachFrames, buttonScale, solidFill);
+  // Left side: Real Stick osu! trail when enabled & history available, else shared 8-way compass
+  if (realStickHistory && realStickHistory.length > 0) {
+    drawRealStickLeftPad(ctx, padX, padY, realStickHistory, currentFrame, phase, now, isRight, lowPerfMode, approachFrames, buttonScale, solidFill);
+  } else {
+    drawFixedLeftPad(ctx, padX, padY, notes, visible, activeIdx, currentFrame, phase, now, isRight, lowPerfMode, approachFrames, buttonScale, solidFill);
+  }
 
   // Right-side fixed base attack buttons (ghosted when idle)
   (Object.keys(pos) as ActionButtonId[]).forEach((b) => {
@@ -1722,6 +1934,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
   triggerMode,
   playerSide,
   showRecordedInputs,
+  realStickMode = false,
   lowPerfMode,
   chartLayout = 'fixed',
   approachFrames = DEFAULT_APPROACH_FRAMES,
@@ -2450,10 +2663,11 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
 
       const focusedR = Math.round(CIRCLE_RADIUS * buttonScale);
       const solidFill = overlayOpacity >= 0.99;
+      const realStickHistory = realStickMode ? combo.inputHistory : undefined;
       if (chartLayout === 'fixed') {
-        drawFixedBoard(ctx, w, h, notes, activeIdx, currentFrame, phaseRef.current, now, mode, isRightSide, lowPerfMode, approachFrames, buttonScale, offsets, frameBoxes, solidFill);
+        drawFixedBoard(ctx, w, h, notes, activeIdx, currentFrame, phaseRef.current, now, mode, isRightSide, lowPerfMode, approachFrames, buttonScale, offsets, frameBoxes, solidFill, realStickHistory);
       } else if (chartLayout === 'osu') {
-        drawOsuChartBoard(ctx, w, h, notes, activeIdx, currentFrame, phaseRef.current, now, isRightSide, lowPerfMode, approachFrames, buttonScale, offsets, frameBoxes, solidFill);
+        drawOsuChartBoard(ctx, w, h, notes, activeIdx, currentFrame, phaseRef.current, now, isRightSide, lowPerfMode, approachFrames, buttonScale, offsets, frameBoxes, solidFill, realStickHistory);
       } else {
         const boxPadL = focusedR + Math.round(90 * buttonScale);
         const boxPadR = focusedR + Math.round(170 * buttonScale);

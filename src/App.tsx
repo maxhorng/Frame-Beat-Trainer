@@ -229,6 +229,20 @@ export const App: React.FC = () => {
       // ignore
     }
   }, [showRecordedInputs]);
+  const [realStickMode, setRealStickMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('fbt_real_stick_mode_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('fbt_real_stick_mode_v1', realStickMode ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [realStickMode]);
   const [chartLayout, setChartLayout] = useState<ChartLayoutMode>(loadChartLayout);
   const [approachFrames, setApproachFrames] = useState<number>(loadApproachFrames);
   const [overlayOpacity, setOverlayOpacity] = useState<number>(loadOverlayOpacity);
@@ -633,6 +647,7 @@ export const App: React.FC = () => {
         triggerMode={triggerMode}
         playerSide={playerSide}
         showRecordedInputs={showRecordedInputs}
+        realStickMode={realStickMode}
         lowPerfMode={lowPerfMode}
         chartLayout={chartLayout}
         approachFrames={approachFrames}
@@ -690,6 +705,8 @@ export const App: React.FC = () => {
       onChangeButtonScale={handleChangeButtonScale}
       showRecordedInputs={showRecordedInputs}
       onChangeShowRecordedInputs={setShowRecordedInputs}
+      realStickMode={realStickMode}
+      onChangeRealStickMode={setRealStickMode}
       lowPerfMode={lowPerfMode}
       onChangeLowPerfMode={handleChangeLowPerfMode}
       sfxEnabled={sfxEnabled}

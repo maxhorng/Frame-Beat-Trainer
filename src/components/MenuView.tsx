@@ -82,6 +82,8 @@ interface MenuViewProps {
   onSetCustomSfx: (name: string | null, dataUrl: string | null) => void;
   showRecordedInputs: boolean;
   onChangeShowRecordedInputs: (v: boolean) => void;
+  realStickMode: boolean;
+  onChangeRealStickMode: (v: boolean) => void;
   lowPerfMode: boolean;
   onChangeLowPerfMode: (v: boolean) => void;
   sfxEnabled: boolean;
@@ -129,6 +131,8 @@ export const MenuView: React.FC<MenuViewProps> = ({
   onSetCustomSfx,
   showRecordedInputs,
   onChangeShowRecordedInputs,
+  realStickMode,
+  onChangeRealStickMode,
   lowPerfMode,
   onChangeLowPerfMode,
   sfxEnabled,
@@ -1351,25 +1355,6 @@ export const MenuView: React.FC<MenuViewProps> = ({
                       alignItems: 'center',
                       gap: 8,
                       fontSize: 12.5,
-                      color: '#cbd5e1',
-                      cursor: 'pointer',
-                      userSelect: 'none',
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={showRecordedInputs}
-                      onChange={(e) => onChangeShowRecordedInputs(e.target.checked)}
-                      style={{ accentColor: '#38bdf8', width: 15, height: 15 }}
-                    />
-                    <span>{t.showRecordedInputs}</span>
-                  </label>
-                  <label
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      fontSize: 12.5,
                       color: lowPerfMode ? '#4ade80' : '#cbd5e1',
                       cursor: 'pointer',
                       userSelect: 'none',
@@ -1401,6 +1386,49 @@ export const MenuView: React.FC<MenuViewProps> = ({
                       style={{ accentColor: '#4ade80', width: 15, height: 15 }}
                     />
                     <span>{t.sfxEnabled}</span>
+                  </label>
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      fontSize: 12.5,
+                      color: showRecordedInputs ? '#38bdf8' : '#cbd5e1',
+                      cursor: 'pointer',
+                      userSelect: 'none',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={showRecordedInputs}
+                      onChange={(e) => onChangeShowRecordedInputs(e.target.checked)}
+                      style={{ accentColor: '#38bdf8', width: 15, height: 15 }}
+                    />
+                    <span>{t.showRecordedInputs}</span>
+                  </label>
+                  <label
+                    title={
+                      lang === 'en'
+                        ? 'Render the exact recorded stick trajectory (inputHistory) as an osu!-style gliding trail on the left pad'
+                        : '左側方向盤改以 osu! 軌跡模式直接重播真實錄製的搖桿路徑（需該連段含錄製軌跡）'
+                    }
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      fontSize: 12.5,
+                      color: realStickMode ? '#f472b6' : '#cbd5e1',
+                      cursor: 'pointer',
+                      userSelect: 'none',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={realStickMode}
+                      onChange={(e) => onChangeRealStickMode(e.target.checked)}
+                      style={{ accentColor: '#f472b6', width: 15, height: 15 }}
+                    />
+                    <span>{lang === 'en' ? 'Real Stick Mode (osu! Trail)' : '真實模式（osu! 搖桿軌跡）'}</span>
                   </label>
                   <label
                     title={t.dynamicResyncHint}
