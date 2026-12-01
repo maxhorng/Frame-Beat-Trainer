@@ -1015,22 +1015,20 @@ export const MenuView: React.FC<MenuViewProps> = ({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
             <div className="section-label" style={{ marginBottom: 0 }}>{t.step3Title}</div>
             <div style={{ display: 'flex', gap: 6 }}>
-              {!isSingleModeGame && (
-                <button
-                  className="btn-secondary"
-                  style={{
-                    borderColor: 'rgba(129, 140, 248, 0.55)',
-                    background: 'rgba(88, 101, 242, 0.16)',
-                    color: '#c7d2fe',
-                  }}
-                  onClick={() => {
-                    setUploadTargetCombo(null);
-                    setShowOnlineModal(true);
-                  }}
-                >
-                  <Cloud size={14} /> {onlineT.onlineBtn}
-                </button>
-              )}
+              <button
+                className="btn-secondary"
+                style={{
+                  borderColor: 'rgba(129, 140, 248, 0.55)',
+                  background: 'rgba(88, 101, 242, 0.16)',
+                  color: '#c7d2fe',
+                }}
+                onClick={() => {
+                  setUploadTargetCombo(null);
+                  setShowOnlineModal(true);
+                }}
+              >
+                <Cloud size={14} /> {onlineT.onlineBtn}
+              </button>
               <button
                 className="btn-secondary"
                 style={{ borderColor: 'rgba(244, 63, 94, 0.5)', color: '#fda4af' }}
