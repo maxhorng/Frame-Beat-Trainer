@@ -82,10 +82,42 @@ body,
 }
 
 .menu-shell--hub {
+  position: relative;
   background:
     linear-gradient(135deg, rgba(7, 10, 18, 0.70) 0%, rgba(12, 17, 30, 0.55) 50%, rgba(7, 10, 18, 0.76) 100%),
     url('./assets/launcher-bg-hub.jpg') center / cover no-repeat,
     var(--bg-main);
+}
+
+.hub-bg-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.hub-bg-layer.is-active {
+  opacity: 1;
+}
+
+.hub-bg-layer--sf6 {
+  background:
+    linear-gradient(135deg, rgba(9, 13, 22, 0.68) 0%, rgba(11, 15, 25, 0.52) 50%, rgba(9, 13, 22, 0.74) 100%),
+    url('./assets/launcher-bg.jpg') center / cover no-repeat;
+}
+
+.hub-bg-layer--ggst {
+  background:
+    linear-gradient(135deg, rgba(11, 9, 14, 0.68) 0%, rgba(20, 10, 15, 0.50) 50%, rgba(11, 9, 14, 0.76) 100%),
+    url('./assets/launcher-bg-ggst.jpg') center / cover no-repeat;
+}
+
+.hub-bg-layer--tekken8 {
+  background:
+    linear-gradient(135deg, rgba(7, 11, 20, 0.68) 0%, rgba(12, 20, 36, 0.50) 50%, rgba(7, 11, 20, 0.76) 100%),
+    url('./assets/launcher-bg-tekken8.jpg') center / cover no-repeat;
 }
 
 .titlebar {

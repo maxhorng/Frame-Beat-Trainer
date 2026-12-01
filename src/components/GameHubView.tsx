@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ChevronRight, Globe, Minus, X } from 'lucide-react';
 import { AppLang, I18N, LANG_OPTIONS } from '../data/i18n';
 import { GameId } from '../types/combo';
@@ -106,11 +106,17 @@ export const GameHubView: React.FC<GameHubViewProps> = ({
 }) => {
   const txt = HUB_TEXT[lang] ?? HUB_TEXT['zh-TW'];
   const t = I18N[lang] ?? I18N['zh-TW'];
+  const [hoveredGame, setHoveredGame] = useState<GameId | null>(null);
 
   return (
     <div className="menu-shell menu-shell--hub">
+      {/* Smooth cross-fading per-game hover backdrop layers */}
+      <div className={`hub-bg-layer hub-bg-layer--sf6${hoveredGame === 'sf6' ? ' is-active' : ''}`} />
+      <div className={`hub-bg-layer hub-bg-layer--tekken8${hoveredGame === 'tekken8' ? ' is-active' : ''}`} />
+      <div className={`hub-bg-layer hub-bg-layer--ggst${hoveredGame === 'ggst' ? ' is-active' : ''}`} />
+
       {/* Top Draggable Titlebar */}
-      <header className="titlebar">
+      <header className="titlebar" style={{ position: 'relative', zIndex: 1 }}>
         <div className="titlebar-brand">
           <img
             src="./icon.png"
@@ -182,6 +188,8 @@ export const GameHubView: React.FC<GameHubViewProps> = ({
       {/* Center Game Selector */}
       <main
         style={{
+          position: 'relative',
+          zIndex: 1,
           flex: 1,
           minHeight: 0,
           overflowY: 'auto',
@@ -209,6 +217,8 @@ export const GameHubView: React.FC<GameHubViewProps> = ({
           <button
             type="button"
             onClick={() => onSelectGame('sf6')}
+            onMouseEnter={() => setHoveredGame('sf6')}
+            onMouseLeave={() => setHoveredGame(null)}
             style={{
               textAlign: 'left',
               padding: '22px 24px',
@@ -279,6 +289,8 @@ export const GameHubView: React.FC<GameHubViewProps> = ({
           <button
             type="button"
             onClick={() => onSelectGame('tekken8')}
+            onMouseEnter={() => setHoveredGame('tekken8')}
+            onMouseLeave={() => setHoveredGame(null)}
             style={{
               textAlign: 'left',
               padding: '22px 24px',
@@ -349,6 +361,8 @@ export const GameHubView: React.FC<GameHubViewProps> = ({
           <button
             type="button"
             onClick={() => onSelectGame('ggst')}
+            onMouseEnter={() => setHoveredGame('ggst')}
+            onMouseLeave={() => setHoveredGame(null)}
             style={{
               textAlign: 'left',
               padding: '22px 24px',
