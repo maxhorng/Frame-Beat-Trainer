@@ -78,25 +78,6 @@ export const BUILTIN_COMBOS: ComboData[] = [
       { id: 'f2', frame: 20, buttons: ['HP'], windowType: 'link', notation: '5HP', moveName: '站重拳 5HP (20f)', x: 0.70, y: 0.50 },
     ],
   },
-  {
-    id: 'fundamentals-classic-sa3-cancel',
-    characterId: 'fundamentals',
-    characterName: 'Fundamentals',
-    mode: 'classic',
-    title: '必殺取消 SA3 基本功：2MK → 236HP → 236236HP (3 擊 · 34f)',
-    titleEn: 'Special Cancel to SA3: 2MK -> 236HP -> 236236HP',
-    difficulty: 'Intermediate',
-    position: 'midscreen',
-    description:
-      '全角色通用必殺技取消 SA3 練習：善用 236HP 的第一次 236 當成 SA3 的第一圈，只要再補一次 236HP 就能輕鬆接出 236236HP！',
-    tags: ['Classic', '基本功', 'SA3', '必殺取消'],
-    notes: [
-      { id: 'f1', frame: 0, buttons: ['DOWN', 'MK'], windowType: 'link', notation: '2MK', moveName: '蹲中腳 2MK (0f)', x: 0.50, y: 0.50 },
-      { id: 'f2', frame: 14, buttons: ['RIGHT', 'HP'], motion: '236', windowType: 'cancel', notation: '236HP', moveName: '必殺 236HP (14f)', x: 0.64, y: 0.50 },
-      { id: 'f3', frame: 34, buttons: ['RIGHT', 'HP'], motion: '236', windowType: 'cancel', notation: '236236HP', moveName: 'SA3 236236HP (34f)', x: 0.78, y: 0.50 },
-    ],
-  },
-
   // ================= ED CLASSIC =================
   {
     id: 'ed-classic-simple-dream',
