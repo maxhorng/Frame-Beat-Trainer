@@ -354,23 +354,9 @@ function drawRealStickLeftPad(
     }
   }
 
-  // Draw metallic joystick shaft from center (padX, padY) to ball-top (bx, by)
+  // Always-visible clean joystick ball (cyan at neutral 5, vivid magenta when moving along inputHistory)
   const isTilted = Math.hypot(bx - padX, by - padY) > 3;
   ctx.save();
-  if (isTilted) {
-    ctx.beginPath();
-    ctx.moveTo(padX, padY);
-    ctx.lineTo(bx, by);
-    ctx.lineCap = 'round';
-    ctx.lineWidth = 14 * buttonScale;
-    ctx.strokeStyle = 'rgba(203, 213, 225, 0.85)';
-    ctx.stroke();
-    ctx.lineWidth = 6 * buttonScale;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-    ctx.stroke();
-  }
-
-  // Draw glossy GGST-style arcade ball-top (always visible — cyan at neutral 5, vivid magenta when tilted!)
   const ballR = (isTilted ? 26 : 22) * buttonScale;
   const ballColor = isTilted ? trailColor : '#38bdf8';
   ctx.beginPath();
