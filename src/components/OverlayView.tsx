@@ -2673,6 +2673,18 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
         (activeSet.has('SP') || activeSet.has('H'));
       const isParryDashNote =
         targetNote.motion === '66' && targetNote.buttons.includes('PARRY');
+      // Cancel Drive Rush (e.g. 2MK -> DR) can also be triggered via quick 66 double-tap
+      const isCancelDrNote =
+        targetNote.buttons.includes('PARRY') && !targetNote.motion && idx > 0;
+      const isCancelDrDashPress =
+        isCancelDrNote &&
+        pressedBtn === 'RIGHT' &&
+        /6.*5.*6/.test(
+          dirHistoryRef.current
+            .filter((d) => d.t >= performance.now() - 320)
+            .map((d) => d.dir)
+            .join('')
+        );
       const isRawDrShortcutPress = isParryDashNote
         ? (pressedBtn === 'RIGHT' && activeSet.has('PARRY')) ||
           (pressedBtn === 'PARRY' && activeSet.has('RIGHT'))
@@ -2693,6 +2705,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
         pressedBtn !== primaryBtn &&
         !isModernSaShortcutPress &&
         !isRawDrShortcutPress &&
+        !isCancelDrDashPress &&
         !isTekkenChordMatch
       ) {
         return;
@@ -2768,7 +2781,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
           rank = 'LATE';
         }
 
-        const allHeld = targetNote.buttons.every((b) => activeSet.has(b));
+        const allHeld = isCancelDrDashPress || targetNote.buttons.every((b) => activeSet.has(b));
         if (!allHeld && rank === 'PERFECT') {
           rank = 'GOOD';
         }
