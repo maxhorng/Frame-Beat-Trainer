@@ -458,10 +458,20 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
           detectedMotion = '360';
         }
         // 1. Double-QCF (236236) / Double-QCB (214214) Super Arts
-        else if ((dirPrefix === '6' || dirPrefix === '3') && /[23][235]*6.*[23][235]*6/.test(seqLong)) {
+        // Require a fresh 236/214 motion in `seq` (after the previous motion was consumed) so
+        // `623P -> 236P` upgrades to `623P -> 236236P`, while `236KK -> 6K` stays `6K`.
+        else if (
+          (dirPrefix === '6' || dirPrefix === '3') &&
+          /[23][235]*6/.test(seq) &&
+          /[23][235]*6.*[23][235]*6/.test(seqLong)
+        ) {
           detectedMotion = '236';
           saLabel = mode === 'modern' ? getModernSaLabel(pressedBtn, '236236') : `236236${btnShort}`;
-        } else if ((dirPrefix === '4' || dirPrefix === '1') && /[21][215]*4.*[21][215]*4/.test(seqLong)) {
+        } else if (
+          (dirPrefix === '4' || dirPrefix === '1') &&
+          /[21][215]*4/.test(seq) &&
+          /[21][215]*4.*[21][215]*4/.test(seqLong)
+        ) {
           detectedMotion = '214';
           saLabel = mode === 'modern' ? getModernSaLabel(pressedBtn, '214214') : `214214${btnShort}`;
         }
