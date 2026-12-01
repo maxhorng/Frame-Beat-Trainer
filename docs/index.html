@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Frame Beat Trainer (FBT) — 快打旋風 6 節奏連段訓練工具</title>
-  <meta name="description" content="專為《快打旋風 6》打造的免費開源透明疊層節奏練段工具。支援 osu! 展開譜面、5 階判定、搓招診斷、F7 拳腳指令表、F9 自由拖曳與線上連段庫。" />
+  <title>Frame Beat Trainer (FBT) — 多款格鬥遊戲節奏連段訓練工具</title>
+  <meta name="description" content="免費開源透明疊層節奏練段工具，支援《快打旋風 6》、Guilty Gear -Strive-、鐵拳 8。支援 osu! 展開譜面、5 階判定、搓招診斷、F7 拳腳指令表、F9 自由拖曳與線上連段庫。" />
   <style>
     :root {
       --bg: #090d16;
@@ -436,9 +436,9 @@
   <section class="hero">
     <div class="hero-inner">
       <div class="version-pill" id="version-pill">正在讀取最新版本...</div>
-      <h1>把《快打旋風 6》連段<br />變成 <span>直覺節奏音遊</span></h1>
+      <h1>把格鬥遊戲連段<br />變成 <span>直覺節奏音遊</span></h1>
       <p class="hero-sub">
-        專為 SF6 打造的免費開源透明疊層工具。即時顯示搓招軌跡、縮圈節奏、5 階判定與搓招診斷，內建線上連段庫與一鍵自動更新。
+        v0.5.0 起支援多款遊戲：快打旋風 6、Guilty Gear -Strive-、鐵拳 8。免費開源透明疊層工具，即時顯示搓招軌跡、縮圈節奏、5 階判定與搓招診斷，內建線上連段庫與一鍵自動更新。
       </p>
 
       <div class="cta-row">
@@ -472,6 +472,31 @@
     </div>
   </section>
 
+  <section class="section" id="games">
+    <h2 class="section-title">支援遊戲（v0.5.0 多遊戲支援上線）</h2>
+    <p class="section-desc">啟動器遊戲大廳現在可選三款遊戲，依各遊戲的按鍵與系統機制提供專屬疊層與背景。</p>
+
+    <div class="grid-3">
+      <div class="card">
+        <span class="card-tag">完整內建</span>
+        <h3>Street Fighter 6 (快打旋風 6)</h3>
+        <p>維持完整內建連段、通用基本功與線上連段庫，支援 Classic / Modern 雙模式與 1P / 2P 鏡像。</p>
+      </div>
+      <div class="card">
+        <span class="card-tag">新增</span>
+        <h3>Guilty Gear -Strive- (GGST)</h3>
+        <p>支援 P / K / S / HS / D 與 DASH / RC / FD 系統鍵，搭配專屬暗紅金屬背景。</p>
+      </div>
+      <div class="card">
+        <span class="card-tag">新增</span>
+        <h3>Tekken 8 (鐵拳 8)</h3>
+        <p>支援 1 / 2 / 3 / 4 與 HEAT / RAGE，具備電風神 Just-Frame 判定，搭配專屬電藍閃電背景。</p>
+      </div>
+    </div>
+    <p class="section-desc" style="margin-top:16px;">
+      坦白說明：GGST 與 Tekken 8 目前主要提供玩家自行錄製連段，以及匯入、分享練習，預設連段較少，歡迎錄製自己愛用的連段來練習。SF6 則維持完整內建連段與線上連段庫。
+    </p>
+  </section>
   <section class="section" id="features">
     <h2 class="section-title">核心功能亮點</h2>
     <p class="section-desc">針對 SF6 實戰手感持續打磨，從新手入門到高階連段練習都適用。</p>
@@ -508,8 +533,13 @@
       </div>
 
       <div class="card">
-        <span class="card-tag">輕鬆維護</span>
-        <h3>一鍵自動更新</h3>
+        <span class="card-tag">真實模式</span>
+        <h3>osu! 搖桿軌跡與回中 5 顯示</h3>
+        <p>真實模式以 osu! 風格顯示搖桿移動軌跡，並在回到中立時顯示回中 5，讓方向輸入的節奏一目了然。</p>
+      </div>
+
+      <div class="card">
+        <span class="card-tag">輕鬆維護</span>        <h3>一鍵自動更新</h3>
         <p>安裝 Setup.exe 後，每次啟動自動檢查最新版，有更新時在程式內一鍵完成升級，不必每次重新手動下載。</p>
       </div>
     </div>
