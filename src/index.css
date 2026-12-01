@@ -67,6 +67,27 @@ body,
   overflow: hidden;
 }
 
+.menu-shell--ggst {
+  background:
+    linear-gradient(135deg, rgba(11, 9, 14, 0.72) 0%, rgba(20, 10, 15, 0.58) 50%, rgba(11, 9, 14, 0.78) 100%),
+    url('./assets/launcher-bg-ggst.jpg') center / cover no-repeat,
+    var(--bg-main);
+}
+
+.menu-shell--tekken8 {
+  background:
+    linear-gradient(135deg, rgba(7, 11, 20, 0.72) 0%, rgba(12, 20, 36, 0.58) 50%, rgba(7, 11, 20, 0.78) 100%),
+    url('./assets/launcher-bg-tekken8.jpg') center / cover no-repeat,
+    var(--bg-main);
+}
+
+.menu-shell--hub {
+  background:
+    linear-gradient(135deg, rgba(7, 10, 18, 0.70) 0%, rgba(12, 17, 30, 0.55) 50%, rgba(7, 10, 18, 0.76) 100%),
+    url('./assets/launcher-bg-hub.jpg') center / cover no-repeat,
+    var(--bg-main);
+}
+
 .titlebar {
   height: 52px;
   padding: 0 16px;

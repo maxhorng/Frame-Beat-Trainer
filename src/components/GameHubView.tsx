@@ -108,7 +108,7 @@ export const GameHubView: React.FC<GameHubViewProps> = ({
   const t = I18N[lang] ?? I18N['zh-TW'];
 
   return (
-    <div className="menu-shell">
+    <div className="menu-shell menu-shell--hub">
       {/* Top Draggable Titlebar */}
       <header className="titlebar">
         <div className="titlebar-brand">
