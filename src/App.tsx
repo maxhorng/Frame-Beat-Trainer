@@ -800,13 +800,23 @@ export const App: React.FC = () => {
       const data = await res.json();
       const raw = data?.combo ?? data;
       if (!raw || !raw.id) throw new Error('Combo not found');
+      const itemGameId =
+        raw.gameId === 'ggst' || raw.game_id === 'ggst'
+          ? 'ggst'
+          : raw.gameId === 'tekken8' || raw.game_id === 'tekken8'
+          ? 'tekken8'
+          : 'sf6';
+      setSelectedGame(itemGameId);
       const item: OnlineComboItem = {
         id: String(raw.id),
+        gameId: itemGameId,
         characterId: String(raw.characterId ?? raw.character_id ?? 'ryu'),
         characterName: String(raw.characterName ?? raw.character_name ?? raw.character ?? 'SF6'),
         mode: raw.mode === 'modern' ? 'modern' : 'classic',
         difficulty: raw.difficulty ?? 'Intermediate',
         position: raw.position,
+        stageName: raw.stageName ?? raw.stage_name,
+        stageFloor: raw.stageFloor ?? raw.stage_floor,
         title: String(raw.title ?? raw.id),
         titleEn: raw.titleEn ?? raw.title_en,
         tags: Array.isArray(raw.tags) ? raw.tags : [],

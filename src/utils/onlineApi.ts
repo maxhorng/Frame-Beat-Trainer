@@ -1,4 +1,4 @@
-import type { ComboData } from '../types/combo';
+import type { ComboData, GameId } from '../types/combo';
 import { getOnlineApiBase, STORAGE_KEY_ONLINE_TOKEN } from '../config/online';
 import { COMBO_LIMITS, sanitizeForUpload, utf8Bytes, validateCombo } from '../schema/comboSchema';
 
@@ -6,11 +6,14 @@ export type OnlineSort = 'likes' | 'downloads' | 'new';
 
 export interface OnlineComboItem {
   id: string;
+  gameId?: GameId;
   characterId: string;
   characterName: string;
   mode: 'classic' | 'modern';
   difficulty: ComboData['difficulty'];
   position?: 'midscreen' | 'corner';
+  stageName?: string;
+  stageFloor?: string;
   title: string;
   titleEn?: string;
   tags: string[];
@@ -35,10 +38,13 @@ export interface OnlineUser {
 }
 
 export interface OnlineListQuery {
+  game?: GameId;
   character?: string;
   difficulty?: string;
   mode?: string;
   position?: string;
+  stage?: string;
+  floor?: string;
   author?: string;
   sort: OnlineSort;
   q?: string;
@@ -237,10 +243,13 @@ export async function logout() {
 
 export function listOnlineCombos(q: OnlineListQuery): Promise<{ items: OnlineComboItem[]; page: number; hasMore: boolean }> {
   const params = new URLSearchParams();
+  if (q.game) params.set('game', q.game);
   if (q.character) params.set('character', q.character);
   if (q.difficulty) params.set('difficulty', q.difficulty);
   if (q.mode) params.set('mode', q.mode);
   if (q.position) params.set('position', q.position);
+  if (q.stage) params.set('stage', q.stage);
+  if (q.floor) params.set('floor', q.floor);
   if (q.author) params.set('author', q.author);
   if (q.q) params.set('q', q.q);
   if (q.includePending) params.set('includePending', '1');
@@ -334,9 +343,12 @@ export async function downloadOnlineCombo(item: OnlineComboItem): Promise<ComboD
   return {
     ...clean,
     id: `online-${item.id}`,
+    gameId: item.gameId ?? clean.gameId ?? 'sf6',
     source: 'online',
     onlineId: item.id,
     author: item.author.slice(0, 64),
     videoUrl: item.videoUrl,
+    stageName: item.stageName ?? clean.stageName,
+    stageFloor: item.stageFloor ?? clean.stageFloor,
   };
 }

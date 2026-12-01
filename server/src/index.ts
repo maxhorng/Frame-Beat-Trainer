@@ -11,11 +11,13 @@
  *
  * Upload limits (per authenticated attempt): 3 / hour / account, 10 / day / account, 20 / day / IP.
  */
+import type { GameId } from '../../src/types/combo';
 import {
   COMBO_LIMITS,
   COMBO_SCHEMA_VERSION,
-  SF6_CHARACTER_IDS,
-  SF6_CHARACTER_NAMES,
+  GAME_IDS,
+  getCharacterIdsForGame,
+  getCharacterNameForGame,
   sanitizeForUpload,
   utf8Bytes,
   validateCombo,
@@ -360,6 +362,9 @@ interface ComboRow {
   status: string;
   reject_reason: string | null;
   video_url: string | null;
+  game_id: string | null;
+  stage_name: string | null;
+  stage_floor: string | null;
   author: string;
 }
 
@@ -398,13 +403,18 @@ function sanitizeVideoUrl(raw: unknown): string | null {
 }
 
 function toListItem(r: ComboRow) {
+  const gameId: GameId =
+    r.game_id === 'ggst' || r.game_id === 'tekken8' ? r.game_id : 'sf6';
   return {
     id: r.id,
+    gameId,
     characterId: r.character_id,
-    characterName: SF6_CHARACTER_NAMES[r.character_id] ?? r.character_id,
+    characterName: getCharacterNameForGame(gameId, r.character_id),
     mode: r.mode,
     difficulty: r.difficulty,
     position: r.position ?? undefined,
+    stageName: r.stage_name ?? undefined,
+    stageFloor: r.stage_floor ?? undefined,
     title: r.title,
     titleEn: r.title_en ?? undefined,
     tags: JSON.parse(r.tags_json) as string[],
@@ -424,23 +434,30 @@ function toListItem(r: ComboRow) {
 
 const LIST_COLUMNS = `c.id, c.user_id, c.character_id, c.mode, c.difficulty, c.position, c.title, c.title_en, c.tags_json,
   c.note_count, c.total_frames, c.likes, c.downloads, c.created_at, c.approved_at, c.status, c.reject_reason, c.video_url,
+  c.game_id, c.stage_name, c.stage_floor,
   u.display_name AS author`;
 
 async function listCombos(req: Request, url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
   await rateLimit(env.READ_LIMITER, `read:${await ipHash(req, env)}`);
 
   // Normalize query so the edge cache key is canonical
+  const rawGame = url.searchParams.get('game') ?? 'sf6';
+  if (!GAME_IDS.has(rawGame as GameId)) throw new HttpError(400, 'bad_request', 'Unknown game.');
+  const game = rawGame as GameId;
   const character = url.searchParams.get('character') ?? '';
   const difficulty = url.searchParams.get('difficulty') ?? '';
   const mode = url.searchParams.get('mode') ?? '';
   const position = url.searchParams.get('position') ?? '';
+  const stage = (url.searchParams.get('stage') ?? '').trim().slice(0, 48);
+  const floor = (url.searchParams.get('floor') ?? '').trim().slice(0, 32);
   const author = (url.searchParams.get('author') ?? '').trim();
   const sort = url.searchParams.get('sort') ?? 'likes';
   const q = (url.searchParams.get('q') ?? '').trim().slice(0, 40);
   const page = Math.max(0, Math.min(500, Number(url.searchParams.get('page') ?? '0') || 0));
   const includePending = url.searchParams.get('includePending') === '1';
 
-  if (character && !SF6_CHARACTER_IDS.has(character)) throw new HttpError(400, 'bad_request', 'Unknown character.');
+  const validCharIds = getCharacterIdsForGame(game);
+  if (character && !validCharIds.has(character)) throw new HttpError(400, 'bad_request', 'Unknown character.');
   if (difficulty && !['Beginner', 'Intermediate', 'Advanced', 'Ultra Hard'].includes(difficulty)) {
     throw new HttpError(400, 'bad_request', 'Unknown difficulty.');
   }
@@ -451,10 +468,13 @@ async function listCombos(req: Request, url: URL, env: Env, ctx: ExecutionContex
 
   const canonical = new URL(url.origin + '/api/combos');
   Object.entries({
+    game,
     character,
     difficulty,
     mode,
     position,
+    stage,
+    floor,
     author,
     sort,
     q,
@@ -468,12 +488,17 @@ async function listCombos(req: Request, url: URL, env: Env, ctx: ExecutionContex
   const cached = await cache.match(cacheKey);
   if (cached) return cached;
 
-  const where: string[] = [includePending ? `c.status IN ('approved', 'pending')` : `c.status = 'approved'`];
-  const binds: unknown[] = [];
+  const where: string[] = [
+    includePending ? `c.status IN ('approved', 'pending')` : `c.status = 'approved'`,
+    `COALESCE(c.game_id, 'sf6') = ?`,
+  ];
+  const binds: unknown[] = [game];
   if (character) (where.push('c.character_id = ?'), binds.push(character));
   if (difficulty) (where.push('c.difficulty = ?'), binds.push(difficulty));
   if (mode) (where.push('c.mode = ?'), binds.push(mode));
   if (position) (where.push('c.position = ?'), binds.push(position));
+  if (stage) (where.push('c.stage_name = ?'), binds.push(stage));
+  if (floor) (where.push('c.stage_floor = ?'), binds.push(floor));
   if (author) (where.push('c.user_id = ?'), binds.push(author));
   if (q) {
     where.push(
@@ -613,16 +638,18 @@ async function uploadCombo(req: Request, url: URL, env: Env, ctx: ExecutionConte
   }
 
   const combo = sanitizeForUpload(result.combo);
+  const gameId: GameId = combo.gameId === 'ggst' || combo.gameId === 'tekken8' ? combo.gameId : 'sf6';
+  combo.gameId = gameId;
   const videoUrl = sanitizeVideoUrl((parsed as Record<string, unknown>)?.videoUrl);
   const id = randomId();
   combo.id = id;
-  combo.characterName = SF6_CHARACTER_NAMES[combo.characterId] ?? combo.characterName;
+  combo.characterName = getCharacterNameForGame(gameId, combo.characterId);
   if (videoUrl) {
     (combo as unknown as Record<string, unknown>).videoUrl = videoUrl;
   }
   const body = JSON.stringify(combo);
   const contentHash = await sha256Hex(
-    JSON.stringify({ c: combo.characterId, m: combo.mode, n: combo.notes.map((n) => [n.frame, n.buttons, n.motion ?? '', n.holdFrames ?? 0]) })
+    JSON.stringify({ g: gameId, c: combo.characterId, m: combo.mode, n: combo.notes.map((n) => [n.frame, n.buttons, n.motion ?? '', n.holdFrames ?? 0]) })
   );
 
   const dup = await env.DB.prepare('SELECT id FROM combos WHERE content_hash = ?').bind(contentHash).first<{ id: string }>();
@@ -632,8 +659,8 @@ async function uploadCombo(req: Request, url: URL, env: Env, ctx: ExecutionConte
   const now = Date.now();
   await env.DB.prepare(
     `INSERT INTO combos (id, user_id, character_id, mode, difficulty, position, title, title_en, tags_json,
-       note_count, total_frames, body, content_hash, status, created_at, approved_at, video_url)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       note_count, total_frames, body, content_hash, status, created_at, approved_at, video_url, game_id, stage_name, stage_floor)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       id,
@@ -652,7 +679,10 @@ async function uploadCombo(req: Request, url: URL, env: Env, ctx: ExecutionConte
       autoApprove ? 'approved' : 'pending',
       now,
       autoApprove ? now : null,
-      videoUrl
+      videoUrl,
+      gameId,
+      combo.stageName ?? null,
+      combo.stageFloor ?? null
     )
     .run();
 

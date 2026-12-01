@@ -10,10 +10,48 @@
  * `src/data/combos.ts` and recorded custom combos. Unknown keys are rejected.
  * Zero dependencies so it bundles cleanly into both Vite and Workers.
  */
-import type { ComboData } from '../types/combo';
+import type { ComboData, GameId } from '../types/combo';
 import { ALL_SF6_CHARACTERS } from '../data/frameData';
+import { GGST_CHARACTERS } from '../data/ggstCombos';
+import { TEKKEN8_CHARACTERS } from '../data/tekken8Combos';
 
 export const COMBO_SCHEMA_VERSION = 1;
+
+export const GAME_IDS = new Set<GameId>(['sf6', 'ggst', 'tekken8']);
+
+export const TEKKEN8_STAGES = [
+  'Arena',
+  'Arena (Underground)',
+  'Urban Square (Evening)',
+  'Urban Square',
+  'Yakushima',
+  'Coliseum of Fate',
+  'Rebel Hangar',
+  'Fallen Destiny',
+  'Descent into Subconscious',
+  'Sanctum',
+  'Into the Stratosphere',
+  'Ortiz Farm',
+  'Celebration on the Seine',
+  'Secluded Training Ground',
+  'Elegant Palace',
+  'Midnight Siege',
+  'Seaside Resort',
+  'Genmaji Temple',
+  'Phoenix Gate',
+] as const;
+
+export const TEKKEN8_FLOORS = [
+  '1F',
+  '2F',
+  '3F',
+  'Wall Break',
+  'Floor Break',
+  'Balcony Break',
+  'Hard Floor Break',
+  'Wall Blast',
+  'Floor Blast',
+] as const;
 
 export const COMBO_LIMITS = {
   maxJsonBytes: 96 * 1024,
@@ -31,27 +69,58 @@ export const COMBO_LIMITS = {
   maxInputHistory: 4000,
 } as const;
 
-export const SF6_CHARACTER_IDS: ReadonlySet<string> = new Set(ALL_SF6_CHARACTERS.map((c) => c.id));
-export const SF6_CHARACTER_NAMES: Readonly<Record<string, string>> = Object.fromEntries(
-  ALL_SF6_CHARACTERS.map((c) => [c.id, c.name])
+export const SF6_CHARACTER_IDS: ReadonlySet<string> = new Set([
+  'fundamentals',
+  ...ALL_SF6_CHARACTERS.map((c) => c.id),
+]);
+export const GGST_CHARACTER_IDS: ReadonlySet<string> = new Set(GGST_CHARACTERS.map((c) => c.id));
+export const TEKKEN8_CHARACTER_IDS: ReadonlySet<string> = new Set(TEKKEN8_CHARACTERS.map((c) => c.id));
+
+export const SF6_CHARACTER_NAMES: Readonly<Record<string, string>> = {
+  fundamentals: 'Fundamentals',
+  ...Object.fromEntries(ALL_SF6_CHARACTERS.map((c) => [c.id, c.name])),
+};
+export const GGST_CHARACTER_NAMES: Readonly<Record<string, string>> = Object.fromEntries(
+  GGST_CHARACTERS.map((c) => [c.id, c.name])
 );
+export const TEKKEN8_CHARACTER_NAMES: Readonly<Record<string, string>> = Object.fromEntries(
+  TEKKEN8_CHARACTERS.map((c) => [c.id, c.name])
+);
+
+export function getCharacterIdsForGame(gameId: GameId): ReadonlySet<string> {
+  if (gameId === 'ggst') return GGST_CHARACTER_IDS;
+  if (gameId === 'tekken8') return TEKKEN8_CHARACTER_IDS;
+  return SF6_CHARACTER_IDS;
+}
+
+export function getCharacterNameForGame(gameId: GameId, charId: string): string {
+  if (gameId === 'ggst') return GGST_CHARACTER_NAMES[charId] ?? charId;
+  if (gameId === 'tekken8') return TEKKEN8_CHARACTER_NAMES[charId] ?? charId;
+  return SF6_CHARACTER_NAMES[charId] ?? charId;
+}
 
 const DIRECTIONS = ['UP', 'DOWN', 'LEFT', 'RIGHT'] as const;
 const CLASSIC_BUTTONS = new Set<string>([...DIRECTIONS, 'LP', 'MP', 'HP', 'LK', 'MK', 'HK', 'PARRY', 'DI']);
 const MODERN_BUTTONS = new Set<string>([...DIRECTIONS, 'L', 'M', 'H', 'SP', 'AUTO', 'PARRY', 'DI']);
-const MOTIONS = new Set(['236', '214', '623', '6214', '22', '66', '44', '46', '4646', '28', '360', '720']);
+const GGST_BUTTONS = new Set<string>([...DIRECTIONS, 'P', 'K', 'S', 'HS', 'D', 'DASH', 'RC', 'FD']);
+const TEKKEN8_BUTTONS = new Set<string>([...DIRECTIONS, 'T1', 'T2', 'T3', 'T4', 'HEAT', 'RAGE']);
+const MOTIONS = new Set([
+  '236', '214', '623', '6214', '41236', '632146',
+  '22', '66', '44', '46', '4646', '28', '360', '720', 'fnddf', 'fff',
+]);
 const WINDOW_TYPES = new Set(['link', 'cancel', 'dr-cancel', 'juggle']);
 const DIFFICULTIES = new Set(['Beginner', 'Intermediate', 'Advanced', 'Ultra Hard']);
 const POSITIONS = new Set(['midscreen', 'corner']);
 const MODES = new Set(['classic', 'modern']);
 
 const COMBO_KEYS = new Set([
-  'id', 'characterId', 'characterName', 'mode', 'title', 'titleEn', 'difficulty', 'position',
+  'id', 'gameId', 'characterId', 'characterName', 'mode', 'title', 'titleEn', 'difficulty', 'position',
+  'stageName', 'stageFloor',
   'description', 'tags', 'notes', 'inputHistory', 'videoUrl',
   // Local-only optional fields: allowed in input but always stripped by sanitizeForUpload()
   'locked', 'lockReason', 'source', 'onlineId', 'author',
 ]);
-const NOTE_KEYS = new Set(['id', 'frame', 'buttons', 'motion', 'windowType', 'holdFrames', 'notation', 'moveName', 'x', 'y']);
+const NOTE_KEYS = new Set(['id', 'frame', 'buttons', 'motion', 'windowType', 'holdFrames', 'notation', 'moveName', 'justFrame', 'x', 'y']);
 const HISTORY_KEYS = new Set(['startFrame', 'durationFrames', 'dir', 'buttons']);
 
 // Control characters (except tab/newline) and bidi override characters are never allowed
@@ -111,8 +180,18 @@ export function validateCombo(input: unknown): ValidationResult {
   checkKeys(errors, 'root', c, COMBO_KEYS);
 
   checkStr(errors, 'id', c.id, { min: 1, max: 96 });
-  if (typeof c.characterId !== 'string' || !SF6_CHARACTER_IDS.has(c.characterId)) {
-    errors.push('characterId: unknown SF6 character');
+  const gameId: GameId =
+    c.gameId === undefined
+      ? 'sf6'
+      : typeof c.gameId === 'string' && GAME_IDS.has(c.gameId as GameId)
+      ? (c.gameId as GameId)
+      : 'sf6';
+  if (c.gameId !== undefined && (typeof c.gameId !== 'string' || !GAME_IDS.has(c.gameId as GameId))) {
+    errors.push('gameId: must be "sf6", "ggst", or "tekken8"');
+  }
+  const validCharIds = getCharacterIdsForGame(gameId);
+  if (typeof c.characterId !== 'string' || !validCharIds.has(c.characterId)) {
+    errors.push(`characterId: unknown ${gameId.toUpperCase()} character`);
   }
   checkStr(errors, 'characterName', c.characterName, { min: 1, max: 40 });
   if (typeof c.mode !== 'string' || !MODES.has(c.mode)) errors.push('mode: must be "classic" or "modern"');
@@ -124,6 +203,8 @@ export function validateCombo(input: unknown): ValidationResult {
   if (c.position !== undefined && (typeof c.position !== 'string' || !POSITIONS.has(c.position))) {
     errors.push('position: must be "midscreen" or "corner"');
   }
+  checkStr(errors, 'stageName', c.stageName, { min: 1, max: 48, optional: true });
+  checkStr(errors, 'stageFloor', c.stageFloor, { min: 1, max: 32, optional: true });
   checkStr(errors, 'description', c.description, { max: COMBO_LIMITS.maxDescription });
 
   if (!Array.isArray(c.tags)) {
@@ -133,7 +214,14 @@ export function validateCombo(input: unknown): ValidationResult {
     c.tags.slice(0, COMBO_LIMITS.maxTags).forEach((tg, i) => checkStr(errors, `tags[${i}]`, tg, { min: 1, max: COMBO_LIMITS.maxTagLength }));
   }
 
-  const allowedButtons = c.mode === 'modern' ? MODERN_BUTTONS : CLASSIC_BUTTONS;
+  const allowedButtons =
+    gameId === 'ggst'
+      ? GGST_BUTTONS
+      : gameId === 'tekken8'
+      ? TEKKEN8_BUTTONS
+      : c.mode === 'modern'
+      ? MODERN_BUTTONS
+      : CLASSIC_BUTTONS;
 
   if (!Array.isArray(c.notes)) {
     errors.push('notes: must be an array');
@@ -252,11 +340,15 @@ export function sanitizeForUpload(combo: ComboData): ComboData {
       if (n.motion !== undefined) note.motion = n.motion;
       if (n.windowType !== undefined) note.windowType = n.windowType;
       if (n.holdFrames !== undefined) note.holdFrames = n.holdFrames;
+      if (n.justFrame !== undefined) note.justFrame = { dir: n.justFrame.dir, button: n.justFrame.button };
       return note;
     }),
   };
+  if (combo.gameId !== undefined) out.gameId = combo.gameId;
   if (combo.titleEn !== undefined) out.titleEn = combo.titleEn;
   if (combo.position !== undefined) out.position = combo.position;
+  if (combo.stageName !== undefined) out.stageName = combo.stageName;
+  if (combo.stageFloor !== undefined) out.stageFloor = combo.stageFloor;
   if (combo.inputHistory !== undefined) {
     out.inputHistory = combo.inputHistory.map((h) => ({
       startFrame: h.startFrame,

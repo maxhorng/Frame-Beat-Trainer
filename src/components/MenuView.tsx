@@ -1795,6 +1795,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
 
       {showOnlineModal && (
         <OnlineCombosModal
+          gameId={gameId}
           lang={lang}
           customCombos={customCombosList}
           downloadedOnlineIds={downloadedOnlineIds}

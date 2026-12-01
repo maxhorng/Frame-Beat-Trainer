@@ -122,6 +122,10 @@ export interface ComboData {
   author?: string;
   /** Optional demo video link (YouTube or X.com) */
   videoUrl?: string;
+  /** Optional stage/map name (e.g. Tekken 8 stages) */
+  stageName?: string;
+  /** Optional stage floor/layer (e.g. Tekken 8 1F / 2F / 3F / Floor Break / Wall Break) */
+  stageFloor?: string;
 }
 
 export type StartTriggerMode = 'trigger-first' | 'countdown';
