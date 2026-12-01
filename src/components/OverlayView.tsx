@@ -384,6 +384,7 @@ function drawFixedLeftPad(
     { key: '7', arrow: '↖', x: padX - ringR * Math.SQRT1_2, y: padY - ringR * Math.SQRT1_2 },
   ];
   const compassMap = new Map(compass.map((c) => [c.key, c]));
+  compassMap.set('5', { key: '5', arrow: '5', x: padX, y: padY });
 
   // Draw all 8 idle ghosted compass buttons
   compass.forEach((c) => {
@@ -399,11 +400,17 @@ function drawFixedLeftPad(
     ctx.fillText(c.arrow, c.x, c.y);
   });
 
-  // Subtle neutral center dot
+  // Neutral center (5) stationary button
   ctx.beginPath();
-  ctx.arc(padX, padY, 5, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+  ctx.arc(padX, padY, btnR * 0.72, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.20)';
   ctx.fill();
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.42)';
+  ctx.font = `900 ${Math.round(14 * buttonScale)}px system-ui, sans-serif`;
+  ctx.fillText('5', padX, padY);
 
   // Light up required 8-way direction(s) for up to 6 visible non-motion directional notes
   // (3-pass rendering: button body once -> concentric shrinking rings -> sequence badge)
@@ -427,14 +434,15 @@ function drawFixedLeftPad(
     const dirs = n.buttons
       .filter((b) => DIRECTION_IDS.has(b))
       .map((b) => mirrorBtn(b, isRight));
-    if (dirs.length === 0) return;
 
     const hasUp = dirs.includes('UP');
     const hasDown = dirs.includes('DOWN');
     const hasLeft = dirs.includes('LEFT');
     const hasRight = dirs.includes('RIGHT');
     const key =
-      hasDown && hasRight
+      dirs.length === 0
+        ? '5'
+        : hasDown && hasRight
         ? '3'
         : hasDown && hasLeft
         ? '1'

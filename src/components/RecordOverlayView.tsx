@@ -5,15 +5,18 @@ import {
   ComboData,
   ComboNote,
   ControlMode,
+  GameId,
   InputHistoryEntry,
   KeyBindingMap,
   MotionType,
 } from '../types/combo';
 import { BUTTON_META } from '../data/bindings';
 import { SF6_CHARACTER_FRAME_DATA } from '../data/frameData';
+import { TEKKEN8_CHARACTERS } from '../data/tekken8Combos';
 import { useInputEngine } from '../hooks/useInputEngine';
 
 interface RecordOverlayViewProps {
+  gameId?: GameId;
   mode: ControlMode;
   characterId: string;
   bindings: KeyBindingMap;
@@ -26,7 +29,19 @@ const FRAME_MS = 1000 / 60;
 const DIRECTION_IDS = new Set<ActionButtonId>(['UP', 'DOWN', 'LEFT', 'RIGHT']);
 const SLOTS_X = [0.54, 0.62, 0.70, 0.78, 0.86];
 
+const TEKKEN_DIR_NOTATION: Record<string, string> = {
+  '1': 'db+',
+  '2': 'd+',
+  '3': 'df+',
+  '4': 'b+',
+  '6': 'f+',
+  '7': 'ub+',
+  '8': 'u+',
+  '9': 'uf+',
+};
+
 export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
+  gameId = 'sf6',
   mode,
   characterId,
   bindings,
@@ -42,6 +57,7 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
   const recordedRef = useRef<ComboNote[]>([]);
   recordedRef.current = recordedNotes;
   const dirHistoryRef = useRef<{ dir: string; t: number }[]>([]);
+  const lastMotionConsumedAtRef = useRef<number>(0);
   const holdStartRef = useRef<Map<ActionButtonId, { noteId: string; pressTime: number }>>(new Map());
   const inputHistoryRef = useRef<InputHistoryEntry[]>([]);
   const lastStateKeyRef = useRef<string>('');
@@ -63,11 +79,15 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
     lastDownReleaseTime: 0,
   });
 
-  const charMeta = SF6_CHARACTER_FRAME_DATA[characterId] ?? SF6_CHARACTER_FRAME_DATA.ryu;
+  const isTekken8 = gameId === 'tekken8';
+  const charMeta = isTekken8
+    ? TEKKEN8_CHARACTERS.find((c) => c.id === characterId) ?? TEKKEN8_CHARACTERS[0]
+    : SF6_CHARACTER_FRAME_DATA[characterId] ?? SF6_CHARACTER_FRAME_DATA.ryu;
 
   const clearRecording = useCallback(() => {
     startTimeRef.current = null;
     dirHistoryRef.current = [];
+    lastMotionConsumedAtRef.current = 0;
     holdStartRef.current.clear();
     inputHistoryRef.current = [];
     lastStateKeyRef.current = '';
@@ -110,9 +130,10 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
 
     return {
       id: `rec-${Date.now()}`,
+      ...(isTekken8 ? { gameId: 'tekken8' as GameId } : {}),
       characterId: charMeta.id,
       characterName: charMeta.name,
-      mode,
+      mode: isTekken8 ? 'classic' : mode,
       title: `${position === 'corner' ? '[角落] ' : ''}${charMeta.name} ${cleanCustomName} (${notes.length} 擊 · ${notes[notes.length - 1].frame}f)`,
       difficulty: notes.length >= 6 ? 'Advanced' : 'Intermediate',
       position,
@@ -121,7 +142,7 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
       notes,
       inputHistory: history,
     };
-  }, [charMeta.id, charMeta.name, customTagsInput, customTitleInput, mode, position]);
+  }, [charMeta.id, charMeta.name, customTagsInput, customTitleInput, isTekken8, mode, position]);
 
   const finishAndSave = useCallback(() => {
     const combo = buildCombo();
@@ -347,7 +368,7 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
       const seqLong = recentDirs550.join('');
 
       const recentDirs = dirHistoryRef.current
-        .filter((d) => now - d.t <= 400)
+        .filter((d) => now - d.t <= 400 && d.t > lastMotionConsumedAtRef.current)
         .map((d) => d.dir);
       if (dirPrefix && recentDirs[recentDirs.length - 1] !== dirPrefix) {
         recentDirs.push(dirPrefix);
@@ -403,7 +424,32 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
         recentDirs800.push(dirPrefix);
       }
 
-      if (pressedBtn !== 'PARRY' && pressedBtn !== 'DI') {
+      if (isTekken8 && pressedBtn !== 'HEAT' && pressedBtn !== 'RAGE') {
+        // Tekken 8 specific motion detection:
+        // 1. f,n,d,df (Crouch Dash / EWGF)
+        if ((dirPrefix === '3' || dirPrefix === '2') && /6.*5.*2.*3/.test(seq)) {
+          detectedMotion = 'fnddf';
+          saLabel = `f,n,d,df+${btnShort}`;
+        }
+        // 2. f,f,f (While Running)
+        else if (dirPrefix === '6' && /6.*5.*6.*5.*6/.test(seqLong)) {
+          detectedMotion = 'fff';
+          saLabel = `f,f,f+${btnShort}`;
+        }
+        // 3. f,f (Dash attack)
+        else if (dirPrefix === '6' && /6.*5.*6/.test(seq)) {
+          detectedMotion = '66';
+          saLabel = `ff+${btnShort}`;
+        }
+        // 4. qcf (d,df,f) & qcb (d,db,b)
+        else if ((dirPrefix === '6' || dirPrefix === '3') && /[23][235]*6/.test(seq)) {
+          detectedMotion = '236';
+          saLabel = `qcf+${btnShort}`;
+        } else if ((dirPrefix === '4' || dirPrefix === '1') && /[21][215]*4/.test(seq)) {
+          detectedMotion = '214';
+          saLabel = `qcb+${btnShort}`;
+        }
+      } else if (!isTekken8 && pressedBtn !== 'PARRY' && pressedBtn !== 'DI') {
         // 0. Full-circle 720 (轉兩圈 SA3) & 360 (轉一圈 SPD) — e.g. Zangief
         if (countRotations(recentDirs800) >= 2) {
           detectedMotion = '720';
@@ -472,6 +518,11 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
         }
       }
 
+      if (detectedMotion) {
+        lastMotionConsumedAtRef.current = now;
+      }
+
+      const tekkenDirPrefix = isTekken8 ? (TEKKEN_DIR_NOTATION[dirPrefix] ?? '') : dirPrefix;
       const notation = saLabel
         ? saLabel
         : detectedMotion === '46'
@@ -480,7 +531,11 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
         ? `[2]8${modPrefix}${btnShort}`
         : detectedMotion
         ? `${detectedMotion}${modPrefix}${btnShort}`
-        : `${dirPrefix}${modPrefix}${btnShort}`;
+        : `${tekkenDirPrefix}${modPrefix}${btnShort}`;
+      const detectedJustFrame =
+        isTekken8 && detectedMotion === 'fnddf' && pressedBtn === 'T2'
+          ? { dir: '3', button: 'T2' as ActionButtonId }
+          : undefined;
 
       const isTkMotion =
         (dirPrefix === '9' || dirPrefix === '7') &&
@@ -545,6 +600,7 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
               frame,
               buttons,
               ...(detectedMotion ? { motion: detectedMotion } : {}),
+              ...(detectedJustFrame ? { justFrame: detectedJustFrame } : {}),
               notation,
               moveName: `${notation} (${frame}f)`,
               x: SLOTS_X[idx % SLOTS_X.length],
@@ -553,7 +609,7 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
         return [...base, note];
       });
     },
-    [mode]
+    [isTekken8, mode]
   );
 
   const handleActionRelease = useCallback((releasedBtn: ActionButtonId, activeSet: Set<ActionButtonId>) => {
@@ -668,6 +724,7 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
 
   const { activeButtons } = useInputEngine({
     mode,
+    gameId,
     bindings,
     onActionPress: handleActionPress,
     onActionRelease: handleActionRelease,
@@ -759,7 +816,7 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
         <div className="hud-left">
           <Circle size={12} fill="#f43f5e" color="#f43f5e" />
           <span className="hud-combo-name" style={{ color: '#fda4af' }}>
-            錄製連段中 · {charMeta.name} ({mode === 'classic' ? '經典' : '現代'})
+            錄製連段中 · {charMeta.name} ({isTekken8 ? 'Tekken 8' : mode === 'classic' ? '經典' : '現代'})
           </span>
         </div>
 
