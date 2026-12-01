@@ -7,6 +7,7 @@ import {
   ComboNote,
   ControlMode,
   DirectionButtonId,
+  GameId,
   HitResult,
   JudgmentRank,
   KeyBindingMap,
@@ -21,6 +22,7 @@ import { playBeatCue } from '../utils/soundEngine';
 import { AppLang, getComboTitle, I18N } from '../data/i18n';
 
 interface OverlayViewProps {
+  gameId?: GameId;
   mode: ControlMode;
   combo: ComboData;
   bindings: KeyBindingMap;
@@ -198,6 +200,18 @@ function drawRealStickLeftPad(
     ctx.fillText(c.arrow, c.x, c.y);
   });
 
+  // Center neutral (5) base circle so neutral return is clearly visible
+  ctx.beginPath();
+  ctx.arc(padX, padY, btnR * 0.62, 0, Math.PI * 2);
+  ctx.fillStyle = solidFill ? 'rgba(15, 23, 42, 0.92)' : 'rgba(15, 23, 42, 0.22)';
+  ctx.fill();
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+  ctx.font = `900 ${Math.round(13 * buttonScale)}px system-ui, sans-serif`;
+  ctx.fillText('5', padX, padY);
+
   // Effective playback frame (in waiting-first, gently loop the opening 30f of recorded stick motion)
   const firstNonNeutral = inputHistory.find((e) => e.dir !== '5');
   const effectiveFrame =
@@ -238,13 +252,14 @@ function drawRealStickLeftPad(
     ctx.restore();
   });
 
-  // 2. osu! slider track for active + immediate recorded directional path
+  // 2. osu! slider track for active + immediate recorded directional path (INCLUDING neutral '5' returns like 6->5->6 / f,n,d,df!)
   const trailPts: { x: number; y: number; dir: string }[] = [];
   for (let i = 0; i < inputHistory.length; i++) {
     const ev = inputHistory[i];
-    if (ev.dir === '5') continue;
     const evEnd = ev.startFrame + Math.max(1, ev.durationFrames);
     if (evEnd >= effectiveFrame - 6 && ev.startFrame <= effectiveFrame + 16) {
+      // Skip long idle neutral pauses (> 18f) so the track stays focused on active motions
+      if (ev.dir === '5' && ev.durationFrames > 18) continue;
       const md = mirrorNumpadDir(ev.dir, isRight);
       const pt = dirCoord[md];
       if (pt && (trailPts.length === 0 || trailPts[trailPts.length - 1].dir !== md)) {
@@ -292,7 +307,7 @@ function drawRealStickLeftPad(
     let bx = curPt.x;
     let by = curPt.y;
     const nextEv = inputHistory[activeIdx + 1];
-    if (nextEv && nextEv.dir !== '5' && ev.dir !== '5') {
+    if (nextEv && !(ev.dir === '5' && ev.durationFrames > 18)) {
       const evEnd = ev.startFrame + Math.max(1, ev.durationFrames);
       const remain = evEnd - effectiveFrame;
       if (remain <= 2.5 && remain >= 0) {
@@ -302,13 +317,14 @@ function drawRealStickLeftPad(
         by = curPt.y + (nextPt.y - curPt.y) * t;
       }
     }
-    if (curDir !== '5') {
+    const isShortNeutral = curDir === '5' && ev.durationFrames <= 18;
+    if (curDir !== '5' || isShortNeutral) {
       ctx.save();
       ctx.beginPath();
-      ctx.arc(bx, by, 26 * buttonScale, 0, Math.PI * 2);
-      ctx.fillStyle = trailColor;
+      ctx.arc(bx, by, (isShortNeutral ? 20 : 26) * buttonScale, 0, Math.PI * 2);
+      ctx.fillStyle = isShortNeutral ? '#38bdf8' : trailColor;
       if (!lowPerfMode) {
-        ctx.shadowColor = trailColor;
+        ctx.shadowColor = isShortNeutral ? '#38bdf8' : trailColor;
         ctx.shadowBlur = 16;
       }
       ctx.fill();
@@ -317,8 +333,8 @@ function drawRealStickLeftPad(
       ctx.strokeStyle = '#ffffff';
       ctx.stroke();
       ctx.fillStyle = '#090d16';
-      ctx.font = `900 ${Math.round(18 * buttonScale)}px system-ui, sans-serif`;
-      ctx.fillText(curPt.arrow, bx, by);
+      ctx.font = `900 ${Math.round((isShortNeutral ? 14 : 18) * buttonScale)}px system-ui, sans-serif`;
+      ctx.fillText(isShortNeutral ? '5' : curPt.arrow, bx, by);
       ctx.restore();
     }
   }
@@ -602,7 +618,8 @@ function drawOsuChartBoard(
   offsets?: OverlayOffsets,
   outBoxes?: Partial<Record<DragBlockKey, DragBox>>,
   solidFill = false,
-  realStickHistory?: { startFrame: number; durationFrames: number; dir: string }[]
+  realStickHistory?: { startFrame: number; durationFrames: number; dir: string }[],
+  gameId: GameId = 'sf6'
 ) {
   // 1.5x larger osu! note circles scaled by user buttonScale and clamped cleanly for 1080px+ widths
   const baseR = Math.max(42, Math.min(54, w * 0.038));
@@ -883,7 +900,8 @@ function drawFixedBoard(
   offsets?: OverlayOffsets,
   outBoxes?: Partial<Record<DragBlockKey, DragBox>>,
   solidFill = false,
-  realStickHistory?: { startFrame: number; durationFrames: number; dir: string }[]
+  realStickHistory?: { startFrame: number; durationFrames: number; dir: string }[],
+  gameId: GameId = 'sf6'
 ) {
   const baseR = Math.max(30, Math.min(42, w * 0.026));
   const R = Math.max(22, Math.min(56, baseR * buttonScale));
@@ -913,8 +931,18 @@ function drawFixedBoard(
     };
   }
   const pos: Partial<Record<ActionButtonId, { x: number; y: number; r: number }>> = {};
-  const top: ActionButtonId[] = mode === 'modern' ? ['L', 'M', 'H', 'DI'] : ['LP', 'MP', 'HP', 'DI'];
-  const bottom: ActionButtonId[] = mode === 'modern' ? ['SP', 'AUTO', 'PARRY'] : ['LK', 'MK', 'HK', 'PARRY'];
+  const top: ActionButtonId[] =
+    gameId === 'tekken8'
+      ? ['T1', 'T2', 'HEAT']
+      : mode === 'modern'
+      ? ['L', 'M', 'H', 'DI']
+      : ['LP', 'MP', 'HP', 'DI'];
+  const bottom: ActionButtonId[] =
+    gameId === 'tekken8'
+      ? ['T3', 'T4', 'RAGE']
+      : mode === 'modern'
+      ? ['SP', 'AUTO', 'PARRY']
+      : ['LK', 'MK', 'HK', 'PARRY'];
   top.forEach((b, i) => { pos[b] = { x: gx + i * gapX, y: gy, r: R }; });
   bottom.forEach((b, i) => { pos[b] = { x: gx + i * gapX, y: gy + gapY, r: R }; });
 
@@ -1712,6 +1740,69 @@ function drawMotionSlider(
     ctx.fillStyle = color;
     ctx.font = '800 12px system-ui, sans-serif';
     ctx.fillText(motion === '720' ? '720 轉兩圈' : '360 轉一圈', arcCx, arcCy + radius + 50);
+  } else if (motion === 'fnddf') {
+    // Tekken 8 Crouch Dash / EWGF: f -> n -> d -> df
+    const s = mirrored ? -1 : 1;
+    const trackWidth = 24;
+    const pts = [
+      { x: centerX + s * radius * 0.78, y: centerY - radius * 0.25 }, // f
+      { x: centerX, y: centerY - radius * 0.05 }, // n (neutral)
+      { x: centerX, y: centerY + radius * 0.68 }, // d
+      { x: centerX + s * radius * 0.72, y: centerY + radius * 0.62 }, // df
+    ];
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = trackWidth;
+    ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = trackWidth - 7;
+    ctx.stroke();
+
+    // Neutral dot highlight
+    ctx.beginPath();
+    ctx.arc(pts[1].x, pts[1].y, 7, 0, Math.PI * 2);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fill();
+
+    // Ball along 3 segments
+    const segFloat = slideT * 3;
+    const segIdx = Math.min(2, Math.floor(segFloat));
+    const segT = segFloat - segIdx;
+    const bx = pts[segIdx].x + (pts[segIdx + 1].x - pts[segIdx].x) * segT;
+    const by = pts[segIdx].y + (pts[segIdx + 1].y - pts[segIdx].y) * segT;
+    ctx.beginPath();
+    ctx.arc(bx, by, 14, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#facc15';
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.beginPath();
+    ctx.roundRect(centerX - 58, centerY + radius + 16, 116, 24, 12);
+    ctx.fill();
+    ctx.fillStyle = '#fde047';
+    ctx.font = '900 12px system-ui, sans-serif';
+    ctx.fillText(mirrored ? '← ● ↓ ↙ EWGF' : '→ ● ↓ ↘ EWGF', centerX, centerY + radius + 28);
+  } else if (motion === 'fff') {
+    // Tekken 8 While Running: f,f,f
+    const arrow = mirrored ? '←' : '→';
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.beginPath();
+    ctx.roundRect(centerX - 64, centerY - 26, 128, 52, 14);
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 22px system-ui, sans-serif';
+    ctx.fillText(`${arrow} ${arrow} ${arrow}`, centerX, centerY - 2);
+    ctx.fillStyle = '#fde047';
+    ctx.font = '800 11px system-ui, sans-serif';
+    ctx.fillText('While Running (fff)', centerX, centerY + 16);
   }
 
   ctx.restore();
@@ -1846,6 +1937,16 @@ function diagnoseExecution(
     } else if (m === '360' || m === '720') {
       const cardinals = ['4', '2', '6', '8'].filter((c) => cleanSeq.includes(c));
       if (cardinals.length < 3) return `${m} ${t.diagSpinInc}`;
+    } else if (m === 'fnddf') {
+      const hasF = cleanSeq.includes('6');
+      const hasDf = cleanSeq.includes('3');
+      const hasD = cleanSeq.includes('2');
+      const hasNeutralAfterF = /6.*5.*[23]/.test(rawSeq);
+      if (!hasF || (!hasDf && !hasD)) return t.diagFnddfInc;
+      if (!hasNeutralAfterF && !/6.*2.*3/.test(cleanSeq)) return t.diagFnddfNoN;
+    } else if (m === 'fff') {
+      const fCount = (rawSeq.match(/6/g) ?? []).length;
+      if (fCount < 3 && !/6.*5.*6.*5.*6/.test(rawSeq)) return t.diagFffInc;
     }
   } else {
     // 2. Directional normal check (e.g. 2MK, 4HP, 6MP)
@@ -1868,6 +1969,40 @@ function diagnoseExecution(
   // 3. Modern AUTO modifier check
   if (note.buttons.includes('AUTO') && !activeSet.has('AUTO')) {
     return t.diagMissingAuto;
+  }
+
+  // 4. Tekken 8 Just-Frame check (e.g. EWGF df+2 exact same-frame direction + button)
+  if (note.justFrame) {
+    const wantDir = note.justFrame.dir;
+    const currentDir = computeNumpadDir(activeSet);
+    // Find the most recent transition INTO wantDir within the last 250ms
+    let dirEnterTime: number | null = null;
+    for (let i = dirHistory.length - 1; i >= 0; i--) {
+      if (now - dirHistory[i].t > 250) break;
+      if (dirHistory[i].dir === wantDir) {
+        dirEnterTime = dirHistory[i].t;
+        // Walk backwards while consecutive entries are also wantDir to find exact entry edge
+        while (i > 0 && dirHistory[i - 1].dir === wantDir) {
+          i--;
+          dirEnterTime = dirHistory[i].t;
+        }
+        break;
+      }
+    }
+    if (dirEnterTime === null) {
+      if (currentDir !== wantDir) {
+        return `${t.diagJustFrameMissDir} (df+2)`;
+      }
+    } else {
+      const diffMs = now - dirEnterTime;
+      const diffFrames = Math.round(diffMs / FRAME_MS);
+      if (diffMs > FRAME_MS * 1.35) {
+        // df was entered BEFORE button by diffFrames
+        return `${t.diagJustFrameEarly} ${Math.max(1, diffFrames)}f`;
+      } else if (diffMs < -FRAME_MS * 1.35) {
+        return `${t.diagJustFrameLate} ${Math.max(1, Math.abs(diffFrames))}f`;
+      }
+    }
   }
 
   return undefined;
@@ -1905,6 +2040,10 @@ function formatNoteDirectionArrows(note: ComboNote, isRightSide: boolean): strin
         return '↻ 360';
       case '720':
         return '↻ 720';
+      case 'fnddf':
+        return isRightSide ? '← ● ↓ ↙' : '→ ● ↓ ↘';
+      case 'fff':
+        return isRightSide ? '← ← ←' : '→ → →';
     }
   }
   const dirs = note.buttons
@@ -1923,10 +2062,11 @@ function formatNoteDirectionArrows(note: ComboNote, isRightSide: boolean): strin
 }
 
 function isLightButtonColor(hex: string): boolean {
-  return hex === '#facc15' || hex === '#fde047' || hex === '#34d399';
+  return hex === '#facc15' || hex === '#fde047' || hex === '#34d399' || hex === '#4ade80';
 }
 
 export const OverlayView: React.FC<OverlayViewProps> = ({
+  gameId = 'sf6',
   mode,
   combo,
   bindings,
@@ -1946,6 +2086,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
   onExitOverlay,
 }) => {
   const t = I18N[lang];
+  const effectiveGameId: GameId = combo.gameId ?? gameId;
   const isRightSide = playerSide === 'right';
   const hasRecordedBar = Boolean(showRecordedInputs && combo.inputHistory && combo.inputHistory.length > 0);
   // Filter out bogus standalone jump notes (7 / 8 / 9) recorded <= 10f before a TK special (2147 / 2369 / 62369)
@@ -2364,9 +2505,19 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
             notes[idx - 1].buttons.includes('PARRY') &&
             pressedBtn === 'PARRY' &&
             activeSet.has('RIGHT'));
+      const targetAttackBtns = targetNote.buttons.filter((b) => !DIRECTION_IDS.has(b));
+      const isTekkenChordMatch =
+        effectiveGameId === 'tekken8' &&
+        targetAttackBtns.length >= 2 &&
+        targetAttackBtns.includes(pressedBtn);
       if (isParryDashNote) {
         if (!isRawDrShortcutPress) return;
-      } else if (pressedBtn !== primaryBtn && !isModernSaShortcutPress && !isRawDrShortcutPress) {
+      } else if (
+        pressedBtn !== primaryBtn &&
+        !isModernSaShortcutPress &&
+        !isRawDrShortcutPress &&
+        !isTekkenChordMatch
+      ) {
         return;
       }
 
@@ -2501,7 +2652,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
         );
       }
     },
-    [effectiveNotes, dynamicResync, getCurrentChargeMs, isRightSide, lang, mode, recordHit, resetRun, updateDirectionTracking]
+    [effectiveGameId, effectiveNotes, dynamicResync, getCurrentChargeMs, isRightSide, lang, mode, recordHit, resetRun, updateDirectionTracking]
   );
 
   const handleActionRelease = useCallback(
@@ -2540,6 +2691,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
 
   const { activeButtons, activeButtonsRef } = useInputEngine({
     mode,
+    gameId: effectiveGameId,
     bindings,
     syncReactState: !lowPerfMode,
     onActionPress: handleActionPress,
@@ -2665,7 +2817,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
       const solidFill = overlayOpacity >= 0.99;
       const realStickHistory = realStickMode ? combo.inputHistory : undefined;
       if (chartLayout === 'fixed') {
-        drawFixedBoard(ctx, w, h, notes, activeIdx, currentFrame, phaseRef.current, now, mode, isRightSide, lowPerfMode, approachFrames, buttonScale, offsets, frameBoxes, solidFill, realStickHistory);
+        drawFixedBoard(ctx, w, h, notes, activeIdx, currentFrame, phaseRef.current, now, mode, isRightSide, lowPerfMode, approachFrames, buttonScale, offsets, frameBoxes, solidFill, realStickHistory, effectiveGameId);
       } else if (chartLayout === 'osu') {
         drawOsuChartBoard(ctx, w, h, notes, activeIdx, currentFrame, phaseRef.current, now, isRightSide, lowPerfMode, approachFrames, buttonScale, offsets, frameBoxes, solidFill, realStickHistory);
       } else {
