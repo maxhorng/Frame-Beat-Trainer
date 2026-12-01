@@ -437,7 +437,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
   };
 
   return (
-    <div className={`menu-shell${game === 'ggst' ? ' menu-shell--ggst' : game === 'tekken8' ? ' menu-shell--tekken8' : ''}`}>
+    <div className={`menu-shell${gameId === 'ggst' ? ' menu-shell--ggst' : gameId === 'tekken8' ? ' menu-shell--tekken8' : ''}`}>
       {/* Custom Titlebar */}
       <header className="titlebar">
         <div className="titlebar-brand">
