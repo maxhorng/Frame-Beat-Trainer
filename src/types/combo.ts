@@ -1,4 +1,6 @@
-﻿export type ControlMode = 'classic' | 'modern';
+﻿export type GameId = 'sf6' | 'tekken8' | 'ggst';
+
+export type ControlMode = 'classic' | 'modern';
 
 export type PlayerSide = 'left' | 'right';
 
@@ -10,9 +12,29 @@ export type ClassicAttackId = 'LP' | 'MP' | 'HP' | 'LK' | 'MK' | 'HK' | 'PARRY' 
 
 export type ModernAttackId = 'L' | 'M' | 'H' | 'SP' | 'AUTO' | 'PARRY' | 'DI' | 'RESET';
 
-export type ActionButtonId = DirectionButtonId | ClassicAttackId | ModernAttackId;
+export type TekkenAttackId = 'T1' | 'T2' | 'T3' | 'T4' | 'HEAT' | 'RAGE' | 'RESET';
 
-export type MotionType = '236' | '214' | '623' | '6214' | '22' | '66' | '44' | '46' | '4646' | '28' | '360' | '720';
+export type GgstAttackId = 'P' | 'K' | 'S' | 'HS' | 'D' | 'DASH' | 'RC' | 'FD' | 'RESET';
+
+export type ActionButtonId = DirectionButtonId | ClassicAttackId | ModernAttackId | TekkenAttackId | GgstAttackId;
+
+export type MotionType =
+  | '236'
+  | '214'
+  | '623'
+  | '6214'
+  | '41236'
+  | '632146'
+  | '22'
+  | '66'
+  | '44'
+  | '46'
+  | '4646'
+  | '28'
+  | '360'
+  | '720'
+  | 'fnddf'
+  | 'fff';
 
 export interface ButtonMeta {
   id: ActionButtonId;
@@ -43,6 +65,13 @@ export interface ComboNote {
   windowType?: TimingWindowType;
   /** Optional intentional hold duration in 60fps frames (e.g. Luke Flash Knuckle charge / JP feint hold) */
   holdFrames?: number;
+  /** Optional Tekken 8 Just-Frame check (e.g. EWGF df+2 exact same-frame direction + button) */
+  justFrame?: {
+    /** Expected numpad direction (e.g. '3' for df in 1P orientation) */
+    dir: string;
+    /** Expected attack button (e.g. 'T2' for RP / 2) */
+    button: ActionButtonId;
+  };
   /** Optional display notation shown inside/below the osu! circle (e.g., "2MK", "236HP", "Auto+H") */
   notation: string;
   /** Optional move name (e.g., "蹲中腳", "波動拳", "OD 昇龍拳") */
@@ -66,6 +95,8 @@ export interface InputHistoryEntry {
 
 export interface ComboData {
   id: string;
+  /** Optional game identifier (defaults to 'sf6' when omitted for backward compatibility) */
+  gameId?: GameId;
   characterId: string;
   characterName: string;
   mode: ControlMode;

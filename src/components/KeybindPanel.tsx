@@ -1,8 +1,10 @@
 import React, { useRef, useState } from 'react';
 import { Keyboard, Gamepad2, RotateCcw, X, Globe, Shield, Gauge, ChevronDown, ChevronRight, SlidersHorizontal, Volume2, Upload } from 'lucide-react';
-import { ActionButtonId, ControlMode, KeyBindingMap } from '../types/combo';
+import { ActionButtonId, ControlMode, GameId, KeyBindingMap } from '../types/combo';
 import {
   BUTTON_META,
+  createGgstDefaultBindings,
+  createTekken8DefaultBindings,
   DEFAULT_BINDINGS,
   formatGamepadButton,
   formatKeyCode,
@@ -14,6 +16,7 @@ import { loadCustomSfxFromDataUrl, playBeatCue, SfxPresetId } from '../utils/sou
 
 interface KeybindPanelProps {
   mode: ControlMode;
+  gameId?: GameId;
   bindings: KeyBindingMap;
   onChangeBindings: (next: KeyBindingMap) => void;
   lang: AppLang;
@@ -50,6 +53,7 @@ type CaptureTarget =
 
 export const KeybindPanel: React.FC<KeybindPanelProps> = ({
   mode,
+  gameId = 'sf6',
   bindings,
   onChangeBindings,
   lang,
@@ -71,7 +75,7 @@ export const KeybindPanel: React.FC<KeybindPanelProps> = ({
   isFirstTimeSetup = false,
   onClose,
 }) => {
-  const t = I18N[lang];
+  const t = I18N[lang] ?? I18N['zh-TW'];
   const [capturing, setCapturing] = useState<CaptureTarget | null>(null);
   const [showAdvancedDisplay, setShowAdvancedDisplay] = useState(false);
   const [sfxError, setSfxError] = useState<string | null>(null);
@@ -122,10 +126,11 @@ export const KeybindPanel: React.FC<KeybindPanelProps> = ({
     reader.readAsDataURL(file);
   };
 
-  const buttons = getButtonsForMode(mode);
+  const buttons = getButtonsForMode(mode, gameId);
 
   const { activeButtons, gamepadName } = useInputEngine({
     mode,
+    gameId,
     bindings,
     onRawKeyCapture:
       capturing && (capturing.kind === 'hotkey' || capturing.device === 'keyboard')
@@ -170,7 +175,15 @@ export const KeybindPanel: React.FC<KeybindPanelProps> = ({
         <div className="modal-header">
           <div>
             <h2>
-              {t.settingsTitle} ({mode === 'classic' ? t.classicLabel : t.modernLabel})
+              {t.settingsTitle} (
+              {gameId === 'tekken8'
+                ? 'Tekken 8 · 1/2/3/4'
+                : gameId === 'ggst'
+                ? 'GGST · P/K/S/HS/D'
+                : mode === 'classic'
+                ? t.classicLabel
+                : t.modernLabel}
+              )
             </h2>
             <p className="muted">
               {t.settingsSub} ·{' '}
@@ -198,7 +211,13 @@ export const KeybindPanel: React.FC<KeybindPanelProps> = ({
             <button
               className="btn-secondary"
               onClick={() => {
-                onChangeBindings({ ...DEFAULT_BINDINGS });
+                onChangeBindings(
+                  gameId === 'tekken8'
+                    ? createTekken8DefaultBindings()
+                    : gameId === 'ggst'
+                    ? createGgstDefaultBindings()
+                    : { ...DEFAULT_BINDINGS }
+                );
                 onChangeOverlayHotkeys({ ...DEFAULT_OVERLAY_HOTKEYS });
                 onChangeApproachFrames(36);
                 onChangeOverlayOpacity(0.85);
@@ -314,9 +333,7 @@ export const KeybindPanel: React.FC<KeybindPanelProps> = ({
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                     {AR_PRESETS.map((preset) => {
                       const active = approachFrames === preset.frames;
-                      const defaultTag = 'isDefault' in preset && preset.isDefault
-                        ? (lang === 'en' ? ' Default' : lang === 'ja' ? ' 標準' : lang === 'ko' ? ' 기본' : lang === 'zh-CN' ? ' 默认' : ' 預設')
-                        : '';
+                      const defaultTag = 'isDefault' in preset && preset.isDefault ? t.defaultTag : '';
                       return (
                         <button
                           key={preset.frames}
@@ -630,9 +647,9 @@ export const KeybindPanel: React.FC<KeybindPanelProps> = ({
                 <div className="keybind-label">
                   <span
                     className="btn-dot"
-                    style={{ backgroundColor: meta.color }}
+                    style={{ backgroundColor: meta?.color ?? '#94a3b8' }}
                   >
-                    {meta.shortLabel}
+                    {meta?.shortLabel ?? btnId}
                   </span>
                   <span>{getButtonLabel(btnId, lang)}</span>
                 </div>
@@ -646,7 +663,7 @@ export const KeybindPanel: React.FC<KeybindPanelProps> = ({
                     }}
                   >
                     <Keyboard size={13} />
-                    {isCapKb ? t.pressAnyKey : formatKeyCode(bind.keyboardCode)}
+                    {isCapKb ? t.pressAnyKey : bind?.keyboardCode ? formatKeyCode(bind.keyboardCode) : t.unbound}
                   </button>
 
                   <button
@@ -657,7 +674,11 @@ export const KeybindPanel: React.FC<KeybindPanelProps> = ({
                     }}
                   >
                     <Gamepad2 size={13} />
-                    {isCapGp ? t.pressGamepad : formatGamepadButton(bind.gamepadButton)}
+                    {isCapGp
+                      ? t.pressGamepad
+                      : bind?.gamepadButton === null || bind?.gamepadButton === undefined
+                      ? t.unbound
+                      : formatGamepadButton(bind.gamepadButton)}
                   </button>
                 </div>
               </div>

@@ -19,16 +19,20 @@ import {
   ChevronDown,
   ChevronRight,
   SlidersHorizontal,
+  Lock,
 } from 'lucide-react';
 import {
   ComboData,
   ControlMode,
+  GameId,
   KeyBindingMap,
   PlayerSide,
   ChartLayoutMode,
   StartTriggerMode,
 } from '../types/combo';
 import { CHARACTERS } from '../data/combos';
+import { TEKKEN8_CHARACTERS } from '../data/tekken8Combos';
+import { GGST_CHARACTERS } from '../data/ggstCombos';
 import { BUTTON_META, formatKeyCode } from '../data/bindings';
 import { AppLang, getCharacterSubName, getComboTitle, I18N, OverlayHotkeys, translateTag } from '../data/i18n';
 import type { SfxPresetId } from '../utils/soundEngine';
@@ -46,12 +50,13 @@ const CURRENT_VERSION_TAG = `v${pkg.version}`;
 const RELEASES_LATEST_URL = 'https://github.com/maxhorng/Frame-Beat-Trainer/releases/latest';
 
 interface MenuViewProps {
+  gameId?: GameId;
   mode: ControlMode;
   onChangeMode: (mode: ControlMode) => void;
   onBackToGames?: () => void;
   combos: ComboData[];
   customComboIds: Set<string>;
-  selectedCombo: ComboData;
+  selectedCombo: ComboData | null;
   onSelectCombo: (combo: ComboData) => void;
   onAddCombo: (combo: ComboData) => void;
   onDeleteCombo: (comboId: string) => void;
@@ -95,6 +100,7 @@ interface MenuViewProps {
 }
 
 export const MenuView: React.FC<MenuViewProps> = ({
+  gameId = 'sf6',
   mode,
   onChangeMode,
   onBackToGames,
@@ -142,9 +148,23 @@ export const MenuView: React.FC<MenuViewProps> = ({
   onStartOverlay,
   onStartRecording,
 }) => {
-  const t = I18N[lang];
-  const onlineT = ONLINE_I18N[lang];
-  const [selectedCharId, setSelectedCharId] = useState<string>(selectedCombo.characterId);
+  const t = I18N[lang] ?? I18N['zh-TW'];
+  const onlineT = ONLINE_I18N[lang] ?? ONLINE_I18N['zh-TW'];
+  const isTekken8 = gameId === 'tekken8';
+  const isGgst = gameId === 'ggst';
+  const isSingleModeGame = isTekken8 || isGgst;
+  const activeCharacters = isTekken8 ? TEKKEN8_CHARACTERS : isGgst ? GGST_CHARACTERS : CHARACTERS;
+  const [selectedCharId, setSelectedCharId] = useState<string>(
+    selectedCombo?.characterId ?? activeCharacters[0]?.id ?? 'ryu'
+  );
+
+  useEffect(() => {
+    if (selectedCombo?.characterId) {
+      setSelectedCharId(selectedCombo.characterId);
+    } else if (activeCharacters[0]) {
+      setSelectedCharId(activeCharacters[0].id);
+    }
+  }, [gameId, selectedCombo?.characterId]);
   const [showOnlineModal, setShowOnlineModal] = useState(false);
   const [uploadTargetCombo, setUploadTargetCombo] = useState<ComboData | null>(null);
 
@@ -288,6 +308,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
 
   const { activeButtons, gamepadName } = useInputEngine({
     mode,
+    gameId,
     bindings,
   });
 
@@ -312,20 +333,20 @@ export const MenuView: React.FC<MenuViewProps> = ({
   const filteredCharacters = useMemo(() => {
     const q = charSearch.trim().toLowerCase();
     const list = !q
-      ? CHARACTERS
-      : CHARACTERS.filter(
+      ? activeCharacters
+      : activeCharacters.filter(
           (c) =>
             c.name.toLowerCase().includes(q) ||
             c.id.toLowerCase().includes(q) ||
             c.title.toLowerCase().includes(q) ||
-            getCharacterSubName(c.id, c.title, lang).toLowerCase().includes(q)
+            getCharacterSubName(c.id, c.title, lang, gameId).toLowerCase().includes(q)
         );
     return [...list].sort((a, b) => {
       const pa = pinnedChars.has(a.id) ? 0 : 1;
       const pb = pinnedChars.has(b.id) ? 0 : 1;
       return pa - pb;
     });
-  }, [charSearch, pinnedChars]);
+  }, [activeCharacters, charSearch, lang, gameId, pinnedChars]);
 
   const isCornerCombo = (c: ComboData): boolean => {
     if (c.position === 'corner') return true;
@@ -343,14 +364,15 @@ export const MenuView: React.FC<MenuViewProps> = ({
     };
     return combos
       .filter((c) => {
-        if (c.mode !== mode || c.characterId !== selectedCharId) return false;
+        if (!isSingleModeGame && c.mode !== mode) return false;
+        if (c.characterId !== selectedCharId) return false;
         if (difficultyFilter !== 'ALL' && c.difficulty !== difficultyFilter) return false;
         if (positionFilter === 'corner' && !isCornerCombo(c)) return false;
         if (positionFilter === 'midscreen' && isCornerCombo(c)) return false;
         return true;
       })
       .sort((a, b) => diffOrder[a.difficulty] - diffOrder[b.difficulty]);
-  }, [combos, mode, selectedCharId, difficultyFilter, positionFilter]);
+  }, [combos, isSingleModeGame, mode, selectedCharId, difficultyFilter, positionFilter]);
 
   const openEditModal = (e: React.MouseEvent, combo: ComboData) => {
     e.stopPropagation();
@@ -408,7 +430,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
 
   const handleCharSelect = (charId: string) => {
     setSelectedCharId(charId);
-    const firstMatch = combos.find((c) => c.mode === mode && c.characterId === charId);
+    const firstMatch = combos.find((c) => (isSingleModeGame || c.mode === mode) && c.characterId === charId);
     if (firstMatch) {
       onSelectCombo(firstMatch);
     }
@@ -431,27 +453,9 @@ export const MenuView: React.FC<MenuViewProps> = ({
                 marginRight: 4,
                 WebkitAppRegion: 'no-drag',
               } as React.CSSProperties}
-              title={
-                lang === 'en'
-                  ? 'Back to Game List'
-                  : lang === 'ja'
-                  ? 'ゲーム一覧へ戻る'
-                  : lang === 'ko'
-                  ? '게임 목록으로'
-                  : lang === 'zh-CN'
-                  ? '返回游戏列表'
-                  : '返回遊戲列表'
-              }
+              title={t.backToGamesTitle}
             >
-              {lang === 'en'
-                ? '← Games'
-                : lang === 'ja'
-                ? '← ゲーム選択'
-                : lang === 'ko'
-                ? '← 게임 목록'
-                : lang === 'zh-CN'
-                ? '← 切换游戏'
-                : '← 切換遊戲'}
+              {t.backToGamesBtn}
             </button>
           )}
           <img
@@ -470,13 +474,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
           <div className={`device-pill ${gamepadName ? 'connected' : ''}`}>
             {gamepadName ? <Gamepad2 size={14} /> : <Keyboard size={14} />}
             <span>
-              {gamepadName
-                ? lang === 'en'
-                  ? 'Controller Connected'
-                  : '控制器已連線'
-                : lang === 'en'
-                ? 'Keyboard / Waiting Pad'
-                : '鍵盤 / 待偵測手把'}
+              {gamepadName ? t.controllerConnected : t.keyboardWaitingPad}
             </span>
           </div>
           <button
@@ -496,14 +494,14 @@ export const MenuView: React.FC<MenuViewProps> = ({
           <button
             className="win-btn"
             onClick={() => window.electronAPI?.minimizeWindow()}
-            title="最小化"
+            title={t.minimizeTitle}
           >
             <Minus size={15} />
           </button>
           <button
             className="win-btn close"
             onClick={() => window.electronAPI?.closeWindow()}
-            title="關閉"
+            title={t.closeTitle}
           >
             <X size={15} />
           </button>
@@ -525,9 +523,9 @@ export const MenuView: React.FC<MenuViewProps> = ({
           }}
         >
           <span>
-            {lang === 'en'
-              ? `New version ${latestReleaseTag} is available! (Current: ${CURRENT_VERSION_TAG})`
-              : `發現新版本 ${latestReleaseTag}！（目前版本：${CURRENT_VERSION_TAG}）`}
+            {t.newVersionBanner
+              .replace('{latest}', latestReleaseTag)
+              .replace('{current}', CURRENT_VERSION_TAG)}
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             {canAutoUpdate ? (
@@ -625,7 +623,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
               className="btn-icon"
               style={{ width: 22, height: 22 }}
               onClick={() => setUpdateDismissed(true)}
-              title={lang === 'en' ? 'Dismiss' : '關閉提示'}
+              title={t.dismissTitle}
             >
               <X size={13} />
             </button>
@@ -636,29 +634,117 @@ export const MenuView: React.FC<MenuViewProps> = ({
       <main className="menu-body">
         {/* Left Column: Control Mode + Character */}
         <section className="panel left-panel">
-          <div className="section-label">1. 選擇操作模式</div>
-          <div className="mode-toggle">
-            <button
-              className={`mode-btn ${mode === 'classic' ? 'active classic' : ''}`}
-              onClick={() => handleModeSwitch('classic')}
+          {isTekken8 ? (
+            <div
+              style={{
+                padding: '10px 12px',
+                borderRadius: 10,
+                border: '1px solid rgba(251, 146, 60, 0.45)',
+                background:
+                  'linear-gradient(135deg, rgba(168, 85, 247, 0.16) 0%, rgba(15, 23, 42, 0.85) 60%, rgba(251, 146, 60, 0.14) 100%)',
+                marginBottom: 4,
+              }}
             >
-              <span className="mode-tag">C</span>
-              <div>
-                <div className="mode-name">{t.classicLabel}</div>
-                <div className="mode-desc">{t.classicSub}</div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                <span style={{ fontSize: 12, fontWeight: 900, color: '#fdba74', letterSpacing: 0.5 }}>
+                  TEKKEN 8 · 4-BUTTON SYSTEM
+                </span>
+                <span style={{ fontSize: 10.5, fontWeight: 700, color: '#cbd5e1' }}>
+                  2+3 = HEAT
+                </span>
               </div>
-            </button>
-            <button
-              className={`mode-btn ${mode === 'modern' ? 'active modern' : ''}`}
-              onClick={() => handleModeSwitch('modern')}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                {(['T1', 'T2', 'T3', 'T4', 'HEAT', 'RAGE'] as const).map((bid) => {
+                  const meta = BUTTON_META[bid];
+                  const color = meta?.color ?? '#38bdf8';
+                  return (
+                    <span
+                      key={bid}
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: 800,
+                        padding: '2px 7px',
+                        borderRadius: 6,
+                        background: `${color}28`,
+                        border: `1px solid ${color}88`,
+                        color: '#f8fafc',
+                      }}
+                    >
+                      {meta?.shortLabel ?? bid}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          ) : isGgst ? (
+            <div
+              style={{
+                padding: '10px 12px',
+                borderRadius: 10,
+                border: '1px solid rgba(244, 63, 94, 0.5)',
+                background:
+                  'linear-gradient(135deg, rgba(244, 63, 94, 0.2) 0%, rgba(15, 23, 42, 0.88) 60%, rgba(192, 132, 252, 0.16) 100%)',
+                marginBottom: 4,
+              }}
             >
-              <span className="mode-tag">M</span>
-              <div>
-                <div className="mode-name">{t.modernLabel}</div>
-                <div className="mode-desc">{t.modernSub}</div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                <span style={{ fontSize: 12, fontWeight: 900, color: '#fda4af', letterSpacing: 0.5 }}>
+                  GGST · 5-BUTTON SYSTEM
+                </span>
+                <span style={{ fontSize: 10.5, fontWeight: 700, color: '#cbd5e1' }}>
+                  P+K+S = RC
+                </span>
               </div>
-            </button>
-          </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                {(['P', 'K', 'S', 'HS', 'D', 'DASH', 'RC', 'FD'] as const).map((bid) => {
+                  const meta = BUTTON_META[bid];
+                  const color = meta?.color ?? '#38bdf8';
+                  return (
+                    <span
+                      key={bid}
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: 800,
+                        padding: '2px 7px',
+                        borderRadius: 6,
+                        background: `${color}28`,
+                        border: `1px solid ${color}88`,
+                        color: '#f8fafc',
+                      }}
+                    >
+                      {meta?.shortLabel ?? bid}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="section-label">{t.step1Title}</div>
+              <div className="mode-toggle">
+                <button
+                  className={`mode-btn ${mode === 'classic' ? 'active classic' : ''}`}
+                  onClick={() => handleModeSwitch('classic')}
+                >
+                  <span className="mode-tag">C</span>
+                  <div>
+                    <div className="mode-name">{t.classicLabel}</div>
+                    <div className="mode-desc">{t.classicSub}</div>
+                  </div>
+                </button>
+                <button
+                  className={`mode-btn ${mode === 'modern' ? 'active modern' : ''}`}
+                  onClick={() => handleModeSwitch('modern')}
+                >
+                  <span className="mode-tag">M</span>
+                  <div>
+                    <div className="mode-name">{t.modernLabel}</div>
+                    <div className="mode-desc">{t.modernSub}</div>
+                  </div>
+                </button>
+              </div>
+            </>
+          )}
 
           <div
             style={{
@@ -671,7 +757,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
             }}
           >
             <div className="section-label" style={{ marginBottom: 0 }}>
-              {t.step2Title} ({filteredCharacters.length}/{CHARACTERS.length})
+              {isTekken8 ? t.step2TitleT8 : isGgst ? t.step2TitleGgst : t.step2Title} ({filteredCharacters.length}/{activeCharacters.length})
             </div>
             <div style={{ position: 'relative', width: 148 }}>
               <input
@@ -707,7 +793,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                     lineHeight: 1,
                     padding: '0 3px',
                   }}
-                  title="清除"
+                  title={t.clearSearchTitle}
                 >
                   ×
                 </button>
@@ -727,9 +813,11 @@ export const MenuView: React.FC<MenuViewProps> = ({
             }}
           >
             {filteredCharacters.map((char) => {
-              const isSelected = selectedCharId === char.id;
+              const isLockedChar = Boolean((char as { locked?: boolean }).locked);
+              const lockLabel: string | undefined = (char as { lockLabel?: string }).lockLabel;
+              const isSelected = !isLockedChar && selectedCharId === char.id;
               const comboCount = combos.filter(
-                (c) => c.mode === mode && c.characterId === char.id
+                (c) => (isSingleModeGame || c.mode === mode) && c.characterId === char.id
               ).length;
               const initials = char.name
                 .replace(/[^A-Za-z0-9 ]/g, ' ')
@@ -743,6 +831,14 @@ export const MenuView: React.FC<MenuViewProps> = ({
               return (
                 <button
                   key={char.id}
+                  disabled={isLockedChar}
+                  title={
+                    isLockedChar
+                      ? t.comingSoonLockedTip
+                          .replace('{name}', char.name)
+                          .replace('{label}', lang === 'zh-TW' || lang === 'zh-CN' ? (lockLabel ?? t.comingSoon) : t.comingSoon)
+                      : undefined
+                  }
                   className={`char-card ${isSelected ? 'selected' : ''}`}
                   style={{
                     '--accent': char.accent,
@@ -753,13 +849,21 @@ export const MenuView: React.FC<MenuViewProps> = ({
                     minHeight: 54,
                     position: 'relative',
                     overflow: 'hidden',
-                    background: isSelected
+                    opacity: isLockedChar ? 0.56 : 1,
+                    cursor: isLockedChar ? 'not-allowed' : 'pointer',
+                    borderStyle: isLockedChar ? 'dashed' : undefined,
+                    borderColor: isLockedChar ? 'rgba(148, 163, 184, 0.35)' : undefined,
+                    background: isLockedChar
+                      ? 'rgba(15, 23, 42, 0.72)'
+                      : isSelected
                       ? `linear-gradient(135deg, ${char.accent}42 0%, rgba(15, 23, 42, 0.94) 72%)`
                       : `linear-gradient(135deg, ${char.accent}1c 0%, rgba(15, 23, 42, 0.88) 72%)`,
-                    borderLeft: `3px solid ${char.accent}`,
+                    borderLeft: `3px solid ${isLockedChar ? '#64748b' : char.accent}`,
                     boxShadow: isSelected ? `0 0 14px ${char.accent}55` : undefined,
                   } as React.CSSProperties}
-                  onClick={() => handleCharSelect(char.id)}
+                  onClick={() => {
+                    if (!isLockedChar) handleCharSelect(char.id);
+                  }}
                 >
                   <div
                     style={{
@@ -774,14 +878,16 @@ export const MenuView: React.FC<MenuViewProps> = ({
                       fontStyle: 'italic',
                       fontSize: 13,
                       letterSpacing: '0.03em',
-                      color: '#fff',
-                      background: `linear-gradient(135deg, ${char.accent}dd, ${char.accent}55)`,
-                      border: `1.5px solid ${isSelected ? '#fff' : `${char.accent}aa`}`,
-                      boxShadow: `0 2px 8px ${char.accent}44`,
+                      color: isLockedChar ? '#cbd5e1' : '#fff',
+                      background: isLockedChar
+                        ? 'rgba(51, 65, 85, 0.75)'
+                        : `linear-gradient(135deg, ${char.accent}dd, ${char.accent}55)`,
+                      border: `1.5px solid ${isLockedChar ? 'rgba(148, 163, 184, 0.45)' : isSelected ? '#fff' : `${char.accent}aa`}`,
+                      boxShadow: isLockedChar ? undefined : `0 2px 8px ${char.accent}44`,
                       textShadow: '0 1px 3px rgba(0,0,0,0.65)',
                     }}
                   >
-                    {initials}
+                    {isLockedChar ? <Lock size={15} /> : initials}
                   </div>
                   <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
                     <div
@@ -795,7 +901,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                     >
                       {char.name}
                     </div>
-                    {getCharacterSubName(char.id, char.title, lang) && (
+                    {getCharacterSubName(char.id, char.title, lang, gameId) && (
                       <div
                         className="char-title"
                         style={{
@@ -805,11 +911,32 @@ export const MenuView: React.FC<MenuViewProps> = ({
                           fontSize: 10.5,
                         }}
                       >
-                        {getCharacterSubName(char.id, char.title, lang)}
+                        {getCharacterSubName(char.id, char.title, lang, gameId)}
                       </div>
                     )}
                   </div>
-                  {comboCount > 0 && (
+                  {isLockedChar ? (
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: 5,
+                        right: 6,
+                        fontSize: 9.5,
+                        fontWeight: 800,
+                        padding: '1px 6px',
+                        borderRadius: 999,
+                        background: 'rgba(100, 116, 139, 0.3)',
+                        color: '#cbd5e1',
+                        border: '1px solid rgba(148, 163, 184, 0.45)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 3,
+                      }}
+                    >
+                      <Lock size={9} />
+                      {lang === 'zh-TW' || lang === 'zh-CN' ? (lockLabel ?? t.comingSoon) : t.comingSoon}
+                    </span>
+                  ) : comboCount > 0 ? (
                     <span
                       style={{
                         position: 'absolute',
@@ -826,19 +953,12 @@ export const MenuView: React.FC<MenuViewProps> = ({
                     >
                       {comboCount}
                     </span>
-                  )}
+                  ) : null}
+                  {!isLockedChar && (
                   <span
                     role="button"
                     tabIndex={0}
-                    title={
-                      pinnedChars.has(char.id)
-                        ? lang === 'en'
-                          ? 'Unpin character'
-                          : '取消釘選角色'
-                        : lang === 'en'
-                        ? 'Pin favorite character'
-                        : '釘選最愛角色'
-                    }
+                    title={pinnedChars.has(char.id) ? t.unpinCharTitle : t.pinCharTitle}
                     onClick={(e) => togglePinChar(e, char.id)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -861,6 +981,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                   >
                     {pinnedChars.has(char.id) ? '★' : '☆'}
                   </span>
+                  )}
                 </button>
               );
             })}
@@ -879,9 +1000,9 @@ export const MenuView: React.FC<MenuViewProps> = ({
                   <span
                     key={btnId}
                     className="live-pill"
-                    style={{ backgroundColor: BUTTON_META[btnId].color }}
+                    style={{ backgroundColor: BUTTON_META[btnId]?.color ?? '#38bdf8' }}
                   >
-                    {BUTTON_META[btnId].shortLabel}
+                    {BUTTON_META[btnId]?.shortLabel ?? btnId}
                   </span>
                 ))
               )}
@@ -894,20 +1015,22 @@ export const MenuView: React.FC<MenuViewProps> = ({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
             <div className="section-label" style={{ marginBottom: 0 }}>{t.step3Title}</div>
             <div style={{ display: 'flex', gap: 6 }}>
-              <button
-                className="btn-secondary"
-                style={{
-                  borderColor: 'rgba(129, 140, 248, 0.55)',
-                  background: 'rgba(88, 101, 242, 0.16)',
-                  color: '#c7d2fe',
-                }}
-                onClick={() => {
-                  setUploadTargetCombo(null);
-                  setShowOnlineModal(true);
-                }}
-              >
-                <Cloud size={14} /> {onlineT.onlineBtn}
-              </button>
+              {!isSingleModeGame && (
+                <button
+                  className="btn-secondary"
+                  style={{
+                    borderColor: 'rgba(129, 140, 248, 0.55)',
+                    background: 'rgba(88, 101, 242, 0.16)',
+                    color: '#c7d2fe',
+                  }}
+                  onClick={() => {
+                    setUploadTargetCombo(null);
+                    setShowOnlineModal(true);
+                  }}
+                >
+                  <Cloud size={14} /> {onlineT.onlineBtn}
+                </button>
+              )}
               <button
                 className="btn-secondary"
                 style={{ borderColor: 'rgba(244, 63, 94, 0.5)', color: '#fda4af' }}
@@ -957,9 +1080,9 @@ export const MenuView: React.FC<MenuViewProps> = ({
             <span style={{ color: 'rgba(148, 163, 184, 0.35)', margin: '0 2px' }}>|</span>
             {(
               [
-                { id: 'ALL', label: lang === 'en' ? 'Any Pos' : lang === 'ja' ? '位置すべて' : lang === 'ko' ? '전체 위치' : '全部位置', color: '#94a3b8' },
-                { id: 'midscreen', label: lang === 'en' ? 'Midscreen' : lang === 'ja' ? '中央' : lang === 'ko' ? '중앙' : '非角落', color: '#2dd4bf' },
-                { id: 'corner', label: lang === 'en' ? 'Corner' : lang === 'ja' ? '画面端' : lang === 'ko' ? '구석' : '角落', color: '#fb923c' },
+                { id: 'ALL', label: t.posAny, color: '#94a3b8' },
+                { id: 'midscreen', label: t.posMidscreen, color: '#2dd4bf' },
+                { id: 'corner', label: t.posCorner, color: '#fb923c' },
               ] as const
             ).map((opt) => {
               const active = positionFilter === opt.id;
@@ -999,7 +1122,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                   fontSize: 13,
                 }}
               >
-                此角色目前尚未有連段，點上方「● 錄製我的連段」或「+ 匯入 / 指令轉譜面」即可新增。
+                {t.emptyCombos}
               </div>
             ) : (
               filteredCombos.map((combo) => {
@@ -1007,7 +1130,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                 return (
               <div
                 key={combo.id}
-                className={`combo-card ${selectedCombo.id === combo.id ? 'selected' : ''}`}
+                className={`combo-card ${selectedCombo?.id === combo.id ? 'selected' : ''}`}
                 style={isLocked ? { opacity: 0.62, borderStyle: 'dashed', borderColor: 'rgba(250, 204, 21, 0.45)' } : undefined}
                 onClick={() => {
                   if (!isLocked) onSelectCombo(combo);
@@ -1028,21 +1151,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                           : '1px solid rgba(45, 212, 191, 0.45)',
                       }}
                     >
-                      {isCornerCombo(combo)
-                        ? lang === 'en'
-                          ? 'Corner'
-                          : lang === 'ja'
-                          ? '画面端'
-                          : lang === 'ko'
-                          ? '구석'
-                          : '角落'
-                        : lang === 'en'
-                        ? 'Mid'
-                        : lang === 'ja'
-                        ? '中央'
-                        : lang === 'ko'
-                        ? '중앙'
-                        : '非角落'}
+                      {isCornerCombo(combo) ? t.posCorner : t.posMidShort}
                     </span>
                     <div className="combo-title">{getComboTitle(combo, lang)}</div>
                     {combo.source === 'online' && combo.author && (
@@ -1096,7 +1205,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                           onSelectCombo(combo);
                         }}
                       >
-                        🔒 解鎖（後果自負）
+                        {t.unlockBtn}
                       </button>
                     ) : (
                       <>
@@ -1114,19 +1223,19 @@ export const MenuView: React.FC<MenuViewProps> = ({
                               e.stopPropagation();
                               const ytId = extractYoutubeId(combo.videoUrl!);
                               if (ytId) {
-                                setVideoModal({ title: combo.title, youtubeId: ytId, url: combo.videoUrl! });
+                                setVideoModal({ title: getComboTitle(combo, lang), youtubeId: ytId, url: combo.videoUrl! });
                               } else {
                                 window.open(combo.videoUrl!, '_blank', 'noopener,noreferrer');
                               }
                             }}
                           >
-                            {lang === 'en' ? 'Demo Video' : '示範影片'}
+                            {t.demoVideoBtn}
                           </button>
                         )}
                         <button
                           className="btn-secondary"
                           style={{ padding: '2px 8px', fontSize: 11, borderColor: 'rgba(56, 189, 248, 0.45)', color: '#bae6fd' }}
-                          title={lang === 'en' ? 'Export as .json file' : '匯出成 .json 檔案'}
+                          title={t.exportJsonTitle}
                           onClick={(e) => handleExportJson(e, combo)}
                         >
                           <Download size={12} />
@@ -1163,7 +1272,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                             borderColor: 'rgba(56, 189, 248, 0.45)',
                             color: '#7dd3fc',
                           }}
-                          title={lang === 'en' ? 'Edit combo name & tags' : '編輯連段名稱與標籤'}
+                          title={t.editComboTitle}
                           onClick={(e) => openEditModal(e, combo)}
                         >
                           <Wrench size={12} />
@@ -1176,7 +1285,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                             borderColor: 'rgba(244, 63, 94, 0.45)',
                             color: '#fda4af',
                           }}
-                          title="刪除此自訂/實錄連段"
+                          title={t.deleteComboTitle}
                           onClick={(e) => {
                             e.stopPropagation();
                             onDeleteCombo(combo.id);
@@ -1407,11 +1516,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                     <span>{t.showRecordedInputs}</span>
                   </label>
                   <label
-                    title={
-                      lang === 'en'
-                        ? 'Render the exact recorded stick trajectory (inputHistory) as an osu!-style gliding trail on the left pad'
-                        : '左側方向盤改以 osu! 軌跡模式直接重播真實錄製的搖桿路徑（需該連段含錄製軌跡）'
-                    }
+                    title={t.realStickModeHint}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -1428,7 +1533,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                       onChange={(e) => onChangeRealStickMode(e.target.checked)}
                       style={{ accentColor: '#f472b6', width: 15, height: 15 }}
                     />
-                    <span>{lang === 'en' ? 'Real Stick Mode (osu! Trail)' : '真實模式（osu! 搖桿軌跡）'}</span>
+                    <span>{t.realStickModeLabel}</span>
                   </label>
                   <label
                     title={t.dynamicResyncHint}
@@ -1454,7 +1559,12 @@ export const MenuView: React.FC<MenuViewProps> = ({
               )}
             </div>
 
-            <button className="btn-start-overlay" onClick={onStartOverlay}>
+            <button
+              className="btn-start-overlay"
+              onClick={onStartOverlay}
+              disabled={!selectedCombo}
+              style={!selectedCombo ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
+            >
               <Play size={20} fill="currentColor" />
               <span>{t.startOverlayBtn}</span>
             </button>
@@ -1471,6 +1581,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
       {showKeybinds && (
         <KeybindPanel
           mode={mode}
+          gameId={gameId}
           bindings={bindings}
           onChangeBindings={onChangeBindings}
           lang={lang}
@@ -1514,7 +1625,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 800, color: '#f8fafc' }}>
                 <Wrench size={16} color="#38bdf8" />
-                <span>{lang === 'en' ? 'Edit Custom Combo' : '編輯自訂連段'}</span>
+                <span>{t.editModalTitle}</span>
               </div>
               <button className="btn-icon" onClick={() => setEditingCombo(null)}>
                 <X size={16} />
@@ -1524,7 +1635,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 5 }}>
-                  {lang === 'en' ? 'Combo Name (Character prefix preserved)' : '連段名稱（前面自動保留角色名）'}
+                  {t.editNameLabel}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <span
@@ -1545,7 +1656,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                     type="text"
                     value={editName}
                     onChange={(e) => setEditName(e.target.value)}
-                    placeholder={lang === 'en' ? 'e.g. Corner DR Punish' : '例如：確反綠衝'}
+                    placeholder={t.editNamePlaceholder}
                     style={{
                       flex: 1,
                       padding: '7px 10px',
@@ -1562,7 +1673,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
 
               <div>
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 5 }}>
-                  {lang === 'en' ? 'Difficulty' : lang === 'ja' ? '難易度' : lang === 'ko' ? '난이도' : '難度分類'}
+                  {t.editDifficultyLabel}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   {(
@@ -1603,7 +1714,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
 
               <div>
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 5 }}>
-                  {lang === 'en' ? 'Position' : '角落分類'}
+                  {t.editPositionLabel}
                 </div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button
@@ -1613,7 +1724,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                     onClick={() => setEditPosition('midscreen')}
                   >
                     <span style={{ fontSize: 12.5, fontWeight: 800 }}>
-                      {lang === 'en' ? 'Midscreen' : '非角落'}
+                      {t.posMidscreen}
                     </span>
                   </button>
                   <button
@@ -1623,7 +1734,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                     onClick={() => setEditPosition('corner')}
                   >
                     <span style={{ fontSize: 12.5, fontWeight: 800 }}>
-                      {lang === 'en' ? 'Corner' : '角落'}
+                      {t.posCorner}
                     </span>
                   </button>
                 </div>
@@ -1631,13 +1742,13 @@ export const MenuView: React.FC<MenuViewProps> = ({
 
               <div>
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 5 }}>
-                  {lang === 'en' ? 'Custom Tags (comma separated)' : '自訂標籤（逗號分隔，可留空）'}
+                  {t.editTagsLabel}
                 </div>
                 <input
                   type="text"
                   value={editTags}
                   onChange={(e) => setEditTags(e.target.value)}
-                  placeholder={lang === 'en' ? 'e.g. Punish, Safe Jump' : '例如：確反, 安全跳, 高傷害'}
+                  placeholder={t.editTagsPlaceholder}
                   style={{
                     width: '100%',
                     padding: '7px 10px',
@@ -1653,7 +1764,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
                 <button className="btn-secondary" onClick={() => setEditingCombo(null)}>
-                  {lang === 'en' ? 'Cancel' : '取消'}
+                  {t.cancelBtn}
                 </button>
                 <button
                   className="btn-secondary"
@@ -1665,7 +1776,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                   }}
                   onClick={saveEditModal}
                 >
-                  {lang === 'en' ? 'Save' : '儲存'}
+                  {t.saveBtn}
                 </button>
               </div>
             </div>
@@ -1720,7 +1831,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
       )}
       {/* Bottom-right visible resize grip triangle */}
       <div
-        title={lang === 'en' ? 'Drag to resize window' : '拖曳調整視窗大小'}
+        title={t.resizeWindowTip}
         onMouseDown={(e) => {
           e.preventDefault();
           const startX = e.screenX;
@@ -1810,7 +1921,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                   className="btn-secondary"
                   style={{ padding: '4px 10px', fontSize: 12, textDecoration: 'none' }}
                 >
-                  {lang === 'en' ? 'Open in Browser' : '在瀏覽器開啟'}
+                  {t.openInBrowserBtn}
                 </a>
                 <button
                   type="button"
@@ -1818,7 +1929,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                   style={{ padding: '4px 10px', fontSize: 12 }}
                   onClick={() => setVideoModal(null)}
                 >
-                  {lang === 'en' ? 'Close' : '關閉'}
+                  {t.closeBtn}
                 </button>
               </div>
             </div>

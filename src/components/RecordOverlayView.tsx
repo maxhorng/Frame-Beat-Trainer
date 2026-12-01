@@ -11,8 +11,10 @@ import {
   MotionType,
 } from '../types/combo';
 import { BUTTON_META } from '../data/bindings';
+import { AppLang, I18N } from '../data/i18n';
 import { SF6_CHARACTER_FRAME_DATA } from '../data/frameData';
 import { TEKKEN8_CHARACTERS } from '../data/tekken8Combos';
+import { GGST_CHARACTERS } from '../data/ggstCombos';
 import { useInputEngine } from '../hooks/useInputEngine';
 
 interface RecordOverlayViewProps {
@@ -20,6 +22,7 @@ interface RecordOverlayViewProps {
   mode: ControlMode;
   characterId: string;
   bindings: KeyBindingMap;
+  lang?: AppLang;
   isClickThrough: boolean;
   onSyncDraft: (combo: ComboData | null) => void;
   onFinishRecord: (combo: ComboData | null) => void;
@@ -45,10 +48,12 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
   mode,
   characterId,
   bindings,
+  lang = 'zh-TW',
   isClickThrough,
   onSyncDraft,
   onFinishRecord,
 }) => {
+  const t = I18N[lang] ?? I18N['zh-TW'];
   const startTimeRef = useRef<number | null>(null);
   const [recordedNotes, setRecordedNotes] = useState<ComboNote[]>([]);
   const [position, setPosition] = useState<'midscreen' | 'corner'>('midscreen');
@@ -80,8 +85,11 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
   });
 
   const isTekken8 = gameId === 'tekken8';
+  const isGgst = gameId === 'ggst';
   const charMeta = isTekken8
     ? TEKKEN8_CHARACTERS.find((c) => c.id === characterId) ?? TEKKEN8_CHARACTERS[0]
+    : isGgst
+    ? GGST_CHARACTERS.find((c) => c.id === characterId) ?? GGST_CHARACTERS[0]
     : SF6_CHARACTER_FRAME_DATA[characterId] ?? SF6_CHARACTER_FRAME_DATA.ryu;
 
   const clearRecording = useCallback(() => {
@@ -130,10 +138,10 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
 
     return {
       id: `rec-${Date.now()}`,
-      ...(isTekken8 ? { gameId: 'tekken8' as GameId } : {}),
+      ...(isTekken8 ? { gameId: 'tekken8' as GameId } : isGgst ? { gameId: 'ggst' as GameId } : {}),
       characterId: charMeta.id,
       characterName: charMeta.name,
-      mode: isTekken8 ? 'classic' : mode,
+      mode: isTekken8 || isGgst ? 'classic' : mode,
       title: `${position === 'corner' ? '[角落] ' : ''}${charMeta.name} ${cleanCustomName} (${notes.length} 擊 · ${notes[notes.length - 1].frame}f)`,
       difficulty: notes.length >= 6 ? 'Advanced' : 'Intermediate',
       position,
@@ -142,7 +150,7 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
       notes,
       inputHistory: history,
     };
-  }, [charMeta.id, charMeta.name, customTagsInput, customTitleInput, isTekken8, mode, position]);
+  }, [charMeta.id, charMeta.name, customTagsInput, customTitleInput, isGgst, isTekken8, mode, position]);
 
   const finishAndSave = useCallback(() => {
     const combo = buildCombo();
@@ -212,7 +220,7 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
               if (!last || last.motion || frame - last.frame > 3) return prev;
               const atkBtns = last.buttons.filter((b) => !DIRECTION_IDS.has(b));
               if (atkBtns.length === 0) return prev;
-              const btnLabel = atkBtns.map((b) => BUTTON_META[b].shortLabel).join('+');
+              const btnLabel = atkBtns.map((b) => BUTTON_META[b]?.shortLabel ?? b).join('+');
               const upgraded: ComboNote = {
                 ...last,
                 buttons: [chargeDirBtn, ...atkBtns],
@@ -356,7 +364,7 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
           ? '8'
           : '';
       const modPrefix = heldMods.includes('AUTO') ? 'AUTO+' : '';
-      const btnShort = BUTTON_META[pressedBtn].shortLabel;
+      const btnShort = BUTTON_META[pressedBtn]?.shortLabel ?? pressedBtn;
 
       // Detect recent special / Super Art / Charge motions
       const recentDirs550 = dirHistoryRef.current
@@ -449,7 +457,43 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
           detectedMotion = '214';
           saLabel = `qcb+${btnShort}`;
         }
-      } else if (!isTekken8 && pressedBtn !== 'PARRY' && pressedBtn !== 'DI') {
+      } else if (isGgst && pressedBtn !== 'RC' && pressedBtn !== 'DASH' && pressedBtn !== 'FD') {
+        // Guilty Gear -Strive- specific motion detection:
+        // 1. 632146 (Half-Circle Back Forward Overdrive)
+        if ((dirPrefix === '6' || dirPrefix === '3') && /6[3215]*[21][145]*4[45]*6/.test(seqLong)) {
+          detectedMotion = '632146';
+          saLabel = `632146${btnShort}`;
+        }
+        // 2. 41236 (Half-Circle Forward)
+        else if ((dirPrefix === '6' || dirPrefix === '3') && /4[1235]*[23][35]*6/.test(seq)) {
+          detectedMotion = '41236';
+          saLabel = `41236${btnShort}`;
+        }
+        // 3. 63214 (Half-Circle Back)
+        else if ((dirPrefix === '4' || dirPrefix === '1') && /6[3215]*[21][15]*4/.test(seq)) {
+          detectedMotion = '6214';
+          saLabel = `63214${btnShort}`;
+        }
+        // 4. Charge specials ([4]6 / [2]8 e.g. May Dolphin)
+        else if (hasBackChargeRecent && (dirPrefix === '6' || dirPrefix === '3' || dirPrefix === '9')) {
+          detectedMotion = '46';
+        } else if (hasDownChargeRecent && (dirPrefix === '8' || dirPrefix === '7' || dirPrefix === '9')) {
+          detectedMotion = '28';
+        }
+        // 5. 623 (DP), 236 (QCF), 214 (QCB), 22
+        else if (
+          (dirPrefix === '3' || dirPrefix === '6') &&
+          /(?:6[35]*2[35]*[36]|3[256]+3|32[5]*6|6[5]*3[56]*3|6[5]*3[5]*6)/.test(seq)
+        ) {
+          detectedMotion = '623';
+        } else if ((dirPrefix === '6' || dirPrefix === '3') && /[23][235]*6/.test(seq)) {
+          detectedMotion = '236';
+        } else if ((dirPrefix === '4' || dirPrefix === '1') && /[21][215]*4/.test(seq)) {
+          detectedMotion = '214';
+        } else if (dirPrefix === '2' && /2[^2]+2/.test(seq)) {
+          detectedMotion = '22';
+        }
+      } else if (!isTekken8 && !isGgst && pressedBtn !== 'PARRY' && pressedBtn !== 'DI') {
         // 0. Full-circle 720 (轉兩圈 SA3) & 360 (轉一圈 SPD) — e.g. Zangief
         if (countRotations(recentDirs800) >= 2) {
           detectedMotion = '720';
@@ -619,7 +663,7 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
         return [...base, note];
       });
     },
-    [isTekken8, mode]
+    [isGgst, isTekken8, mode]
   );
 
   const handleActionRelease = useCallback((releasedBtn: ActionButtonId, activeSet: Set<ActionButtonId>) => {
@@ -696,7 +740,7 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
             : remDirs.includes('UP')
             ? '8'
             : '5';
-        const atkStr = atkBtns.map((b) => BUTTON_META[b].shortLabel).join('+');
+        const atkStr = atkBtns.map((b) => BUTTON_META[b]?.shortLabel ?? b).join('+');
         const nextNotation = `${dirPfx}${atkStr}`;
         return [
           ...prev.slice(0, -1),
@@ -826,15 +870,15 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
         <div className="hud-left">
           <Circle size={12} fill="#f43f5e" color="#f43f5e" />
           <span className="hud-combo-name" style={{ color: '#fda4af' }}>
-            錄製連段中 · {charMeta.name} ({isTekken8 ? 'Tekken 8' : mode === 'classic' ? '經典' : '現代'})
+            {t.recRecordingPrefix} · {charMeta.name} ({isTekken8 ? 'Tekken 8' : isGgst ? 'GGST' : mode === 'classic' ? t.classicLabel : t.modernLabel})
           </span>
         </div>
 
         <div className="hud-stats">
-          <span className="stat-item perfect">已錄 {recordedNotes.length} 招</span>
+          <span className="stat-item perfect">{t.recRecordedCount.replace('{n}', String(recordedNotes.length))}</span>
           {recordedNotes.length > 0 && (
             <span className="stat-item acc">
-              總長 {recordedNotes[recordedNotes.length - 1].frame}f
+              {t.recTotalFrames.replace('{f}', String(recordedNotes[recordedNotes.length - 1].frame))}
             </span>
           )}
         </div>
@@ -850,15 +894,15 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
                     ? { borderColor: 'rgba(251, 146, 60, 0.8)', color: '#fdba74', background: 'rgba(251, 146, 60, 0.18)' }
                     : { borderColor: 'rgba(45, 212, 191, 0.6)', color: '#99f6e4' }
                 }
-                title="切換此連段為角落或非角落"
+                title={t.recTogglePosTitle}
               >
-                {position === 'corner' ? '角落' : '非角落'}
+                {position === 'corner' ? t.posCorner : t.posMidscreen}
               </button>
               <input
                 type="text"
                 value={customTitleInput}
                 onChange={(e) => setCustomTitleInput(e.target.value)}
-                placeholder="自訂連段名(可留空)"
+                placeholder={t.recTitlePlaceholder}
                 style={{
                   width: 135,
                   padding: '4px 8px',
@@ -874,7 +918,7 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
                 type="text"
                 value={customTagsInput}
                 onChange={(e) => setCustomTagsInput(e.target.value)}
-                placeholder="自訂標籤(如:確反,安全跳)"
+                placeholder={t.recTagsPlaceholder}
                 style={{
                   width: 155,
                   padding: '4px 8px',
@@ -887,15 +931,15 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
                 }}
               />
               <button className="hud-btn" onClick={clearRecording}>
-                <RotateCcw size={13} /> 清空 (F8)
+                <RotateCcw size={13} /> {t.recClearBtn}
               </button>
               <button className="hud-btn exit" onClick={finishAndSave}>
-                <Save size={13} /> 儲存並結束 (F10)
+                <Save size={13} /> {t.recSaveExitBtn}
               </button>
             </>
           )}
           <span className="hud-hotkey">
-            在 SF6 直接打一套連段 · F8 重錄 · F10 結束並儲存（自動複製 JSON）
+            {t.recHotkeyHint.replace('{game}', isTekken8 ? 'Tekken 8' : isGgst ? 'GGST' : 'SF6')}
           </span>
         </div>
       </div>
@@ -921,7 +965,7 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
       >
         {recordedNotes.length === 0 ? (
           <span style={{ fontSize: 13, color: '#94a3b8' }}>
-            等待第一擊輸入...（按下第一個攻擊鍵自動開始計時 0f）
+            {t.recWaitingFirst}
           </span>
         ) : (
           recordedNotes.map((n, i) => (
@@ -942,9 +986,9 @@ export const RecordOverlayView: React.FC<RecordOverlayViewProps> = ({
           <span
             key={btnId}
             className="overlay-input-pill"
-            style={{ backgroundColor: BUTTON_META[btnId].color }}
+            style={{ backgroundColor: BUTTON_META[btnId]?.color ?? '#38bdf8' }}
           >
-            {BUTTON_META[btnId].shortLabel}
+            {BUTTON_META[btnId]?.shortLabel ?? btnId}
           </span>
         ))}
       </div>

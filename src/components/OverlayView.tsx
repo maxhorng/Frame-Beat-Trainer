@@ -92,7 +92,7 @@ function getNoteWindows(
   buttons?: ActionButtonId[]
 ) {
   const effectiveType =
-    windowType ?? (buttons?.includes('PARRY') ? 'dr-cancel' : undefined);
+    windowType ?? (buttons?.includes('PARRY') || buttons?.includes('RC') ? 'dr-cancel' : undefined);
 
   if (effectiveType === 'dr-cancel') {
     return { earlyPerfect: 0.35, latePerfect: 0.35, earlyGood: 4.0, lateGood: 5.0, earlyOk: 14.0, lateOk: 16.0, maxMiss: 24.0 };
@@ -942,12 +942,16 @@ function drawFixedBoard(
   const top: ActionButtonId[] =
     gameId === 'tekken8'
       ? ['T1', 'T2', 'HEAT']
+      : gameId === 'ggst'
+      ? ['P', 'S', 'HS', 'RC']
       : mode === 'modern'
       ? ['L', 'M', 'H', 'DI']
       : ['LP', 'MP', 'HP', 'DI'];
   const bottom: ActionButtonId[] =
     gameId === 'tekken8'
       ? ['T3', 'T4', 'RAGE']
+      : gameId === 'ggst'
+      ? ['K', 'D', 'DASH', 'FD']
       : mode === 'modern'
       ? ['SP', 'AUTO', 'PARRY']
       : ['LK', 'MK', 'HK', 'PARRY'];
@@ -1748,6 +1752,153 @@ function drawMotionSlider(
     ctx.fillStyle = color;
     ctx.font = '800 12px system-ui, sans-serif';
     ctx.fillText(motion === '720' ? '720 轉兩圈' : '360 轉一圈', arcCx, arcCy + radius + 50);
+  } else if (motion === '41236') {
+    // Half-Circle Forward (4 -> 1 -> 2 -> 3 -> 6), mirrored on 2P side
+    const arcCx = centerX;
+    const arcCy = centerY - radius * 0.15;
+    const startAngle = mirrored ? 0 : Math.PI;
+    const endAngle = mirrored ? Math.PI : 0;
+    const anticlockwise = !mirrored;
+
+    ctx.beginPath();
+    ctx.arc(arcCx, arcCy, radius, startAngle, endAngle, anticlockwise);
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 60;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(arcCx, arcCy, radius, startAngle, endAngle, anticlockwise);
+    ctx.lineWidth = 52;
+    ctx.strokeStyle = 'rgba(10, 14, 24, 0.85)';
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(arcCx, arcCy, radius, startAngle, endAngle, anticlockwise);
+    ctx.lineWidth = 44;
+    ctx.strokeStyle = color + '33';
+    ctx.stroke();
+
+    const startX = arcCx + Math.cos(startAngle) * radius;
+    const startY = arcCy + Math.sin(startAngle) * radius;
+    const endX = arcCx + Math.cos(endAngle) * radius;
+    const endY = arcCy + Math.sin(endAngle) * radius;
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 22px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(mirrored ? '→' : '←', startX, startY);
+    ctx.fillText('↓', arcCx, arcCy + radius);
+    ctx.fillText(mirrored ? '←' : '→', endX, endY);
+
+    const ballAngle = mirrored ? slideT * Math.PI : Math.PI - slideT * Math.PI;
+    const bx = arcCx + Math.cos(ballAngle) * radius;
+    const by = arcCy + Math.sin(ballAngle) * radius;
+    ctx.beginPath();
+    ctx.arc(bx, by, 26, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    if (!lowPerfMode) {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 16;
+    }
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+
+    ctx.fillStyle = '#090d16';
+    ctx.font = '900 15px system-ui, sans-serif';
+    ctx.fillText(String(seqNum), bx, by);
+
+    ctx.fillStyle = 'rgba(10, 14, 24, 0.8)';
+    ctx.beginPath();
+    ctx.roundRect(arcCx - 58, arcCy + radius + 38, 116, 24, 12);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.font = '800 12px system-ui, sans-serif';
+    ctx.fillText('41236 半圈前', arcCx, arcCy + radius + 50);
+  } else if (motion === '632146') {
+    // GGST Overdrive: Half-Circle Back (6->3->2->1->4) + Snap Forward (6), mirrored on 2P side
+    const arcCx = centerX;
+    const arcCy = centerY - radius * 0.15;
+    const startAngle = mirrored ? Math.PI : 0;
+    const midAngle = mirrored ? 0 : Math.PI;
+    const anticlockwise = mirrored;
+    const startX = arcCx + Math.cos(startAngle) * radius;
+    const startY = arcCy + Math.sin(startAngle) * radius;
+    const midX = arcCx + Math.cos(midAngle) * radius;
+    const midY = arcCy + Math.sin(midAngle) * radius;
+
+    // Semicircle + horizontal snap-back track
+    const drawOverdrivePath = () => {
+      ctx.beginPath();
+      ctx.arc(arcCx, arcCy, radius, startAngle, midAngle, anticlockwise);
+      ctx.lineTo(startX, startY);
+    };
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    drawOverdrivePath();
+    ctx.lineWidth = 58;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.stroke();
+
+    drawOverdrivePath();
+    ctx.lineWidth = 50;
+    ctx.strokeStyle = 'rgba(10, 14, 24, 0.86)';
+    ctx.stroke();
+
+    drawOverdrivePath();
+    ctx.lineWidth = 42;
+    ctx.strokeStyle = color + '33';
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 22px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(mirrored ? '←' : '→', startX, startY);
+    ctx.fillText('↓', arcCx, arcCy + radius);
+    ctx.fillText(mirrored ? '→' : '←', midX, midY);
+
+    // Ball glides along semicircle (0..0.72) then snaps horizontally back to forward (0.72..1.0)
+    let bx = startX;
+    let by = startY;
+    if (slideT < 0.72) {
+      const arcT = slideT / 0.72;
+      const ballAngle = mirrored ? Math.PI - arcT * Math.PI : arcT * Math.PI;
+      bx = arcCx + Math.cos(ballAngle) * radius;
+      by = arcCy + Math.sin(ballAngle) * radius;
+    } else {
+      const snapT = (slideT - 0.72) / 0.28;
+      bx = midX + (startX - midX) * snapT;
+      by = midY + (startY - midY) * snapT;
+    }
+
+    ctx.beginPath();
+    ctx.arc(bx, by, 26, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    if (!lowPerfMode) {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 16;
+    }
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+
+    ctx.fillStyle = '#090d16';
+    ctx.font = '900 15px system-ui, sans-serif';
+    ctx.fillText(String(seqNum), bx, by);
+
+    ctx.fillStyle = 'rgba(10, 14, 24, 0.84)';
+    ctx.beginPath();
+    ctx.roundRect(arcCx - 64, arcCy + radius + 38, 128, 24, 12);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.font = '800 12px system-ui, sans-serif';
+    ctx.fillText('632146 半圈前超必殺', arcCx, arcCy + radius + 50);
   } else if (motion === 'fnddf') {
     // Tekken 8 Crouch Dash / EWGF: f -> n -> d -> df
     const s = mirrored ? -1 : 1;
@@ -1842,7 +1993,7 @@ function diagnoseExecution(
   chargeMs: { back: number; down: number },
   lang: AppLang
 ): string | undefined {
-  const t = I18N[lang];
+  const t = I18N[lang] ?? I18N['zh-TW'];
   const windowMs =
     note.motion === '360' || note.motion === '720' || note.motion === '4646' ? 680 : 420;
   const cutoff = now - windowMs;
@@ -1866,9 +2017,10 @@ function diagnoseExecution(
 
   // 0. Drive Rush (PARRY) direction check: in SF6, holding Down or Back prevents DR cancel!
   const isDriveRushNote =
-    note.buttons.includes('PARRY') ||
-    note.windowType === 'dr-cancel' ||
-    /^(DR|DRC|綠衝)/i.test(note.notation);
+    !note.buttons.includes('RC') &&
+    (note.buttons.includes('PARRY') ||
+      note.windowType === 'dr-cancel' ||
+      /^(DR|DRC|綠衝)/i.test(note.notation));
   if (isDriveRushNote) {
     const holdingDown = activeSet.has('DOWN');
     const holdingBack = activeSet.has('LEFT');
@@ -1914,6 +2066,12 @@ function diagnoseExecution(
         if (/6.*2/.test(cleanSeq) || /3.*2/.test(cleanSeq)) return t.diag6214No4;
         return t.diag6214Inc;
       }
+    } else if (m === '41236') {
+      const ok = /4.*2.*6/.test(cleanSeq) || /4.*3.*6/.test(cleanSeq) || /1.*2.*6/.test(cleanSeq);
+      if (!ok) return t.diag41236Inc;
+    } else if (m === '632146') {
+      const ok = /6.*2.*4.*6/.test(cleanSeq) || /6.*1.*4.*6/.test(cleanSeq) || /3.*2.*4.*6/.test(cleanSeq);
+      if (!ok) return t.diag632146Inc;
     } else if (m === '22') {
       const ok = /2.*5.*2/.test(rawSeq) || (rawSeq.match(/2/g)?.length ?? 0) >= 2;
       if (!ok) return t.diag22Inc;
@@ -2032,6 +2190,10 @@ function formatNoteDirectionArrows(note: ComboNote, isRightSide: boolean): strin
         return isRightSide ? '← ↓ ↙' : '→ ↓ ↘';
       case '6214':
         return isRightSide ? '← ↙ ↓ ↘ →' : '→ ↘ ↓ ↙ ←';
+      case '41236':
+        return isRightSide ? '→ ↘ ↓ ↙ ←' : '← ↙ ↓ ↘ →';
+      case '632146':
+        return isRightSide ? '← ↙ ↓ ↘ → ←' : '→ ↘ ↓ ↙ ← →';
       case '66':
         return isRightSide ? '← ←' : '→ →';
       case '44':
@@ -2070,7 +2232,14 @@ function formatNoteDirectionArrows(note: ComboNote, isRightSide: boolean): strin
 }
 
 function isLightButtonColor(hex: string): boolean {
-  return hex === '#facc15' || hex === '#fde047' || hex === '#34d399' || hex === '#4ade80';
+  return (
+    hex === '#facc15' ||
+    hex === '#fde047' ||
+    hex === '#34d399' ||
+    hex === '#4ade80' ||
+    hex === '#22d3ee' ||
+    hex === '#2dd4bf'
+  );
 }
 
 export const OverlayView: React.FC<OverlayViewProps> = ({
@@ -2093,7 +2262,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
   isClickThrough,
   onExitOverlay,
 }) => {
-  const t = I18N[lang];
+  const t = I18N[lang] ?? I18N['zh-TW'];
   const effectiveGameId: GameId = combo.gameId ?? gameId;
   const isRightSide = playerSide === 'right';
   const hasRecordedBar = Boolean(showRecordedInputs && combo.inputHistory && combo.inputHistory.length > 0);
@@ -2915,7 +3084,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
           ctx.textBaseline = 'middle';
           ctx.fillText(String(noteIdx + 1), nx - nextRadius * 0.72, ny - nextRadius * 0.72);
 
-          const nextLabel = nextAttacks.map((b) => BUTTON_META[b].shortLabel).join('+');
+          const nextLabel = nextAttacks.map((b) => BUTTON_META[b]?.shortLabel ?? b).join('+');
           ctx.fillStyle = '#ffffff';
           ctx.font = '900 18px system-ui, sans-serif';
           ctx.fillText(nextLabel || nextNote.notation, nx, ny - 4);
@@ -2932,9 +3101,9 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
             const chargeCue =
               nextNote.motion === '46'
                 ? isRightSide
-                  ? '→ 提前集氣 [4]6'
-                  : '← 提前集氣 [4]6'
-                : '↓ 提前集氣 [2]8';
+                  ? `→ ${t.earlyChargeCue} [4]6`
+                  : `← ${t.earlyChargeCue} [4]6`
+                : `↓ ${t.earlyChargeCue} [2]8`;
             ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
             ctx.beginPath();
             ctx.roundRect(nx - 54, ny + nextRadius + 10, 108, 22, 11);
@@ -2988,7 +3157,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
                 ? '↗'
                 : nUp && nLeft
                 ? '↖'
-                : BUTTON_META[nextDirs[0]].shortLabel;
+                : BUTTON_META[nextDirs[0]]?.shortLabel ?? nextDirs[0];
             ctx.beginPath();
             ctx.arc(nx, ny + nextRadius + 22, 16, 0, Math.PI * 2);
             ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
@@ -3077,7 +3246,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
               ? '↗'
               : hasUp && hasLeft
               ? '↖'
-              : BUTTON_META[dirButtons[0]].shortLabel;
+              : BUTTON_META[dirButtons[0]]?.shortLabel ?? dirButtons[0];
 
           const lx = centerX - focusedR - Math.round(62 * buttonScale);
           const ly = centerY;
@@ -3152,7 +3321,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
         ctx.fillText(String(activeIdx + 1), rx - focusedR * 0.72, ry - focusedR * 0.72);
 
         // Attack button label inside big circle
-        const atkLabel = attackButtons.map((b) => BUTTON_META[b].shortLabel).join('+');
+        const atkLabel = attackButtons.map((b) => BUTTON_META[b]?.shortLabel ?? b).join('+');
         ctx.fillStyle = '#ffffff';
         ctx.font = `900 ${Math.round(28 * buttonScale)}px system-ui, sans-serif`;
         ctx.textAlign = 'center';
@@ -3385,7 +3554,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
         const pillH = 30;
         const gap = 8;
         const widths = activeList.map(
-          (btnId) => Math.max(38, ctx.measureText(BUTTON_META[btnId].shortLabel).width + 28)
+          (btnId) => Math.max(38, ctx.measureText(BUTTON_META[btnId]?.shortLabel ?? btnId).width + 28)
         );
         const totalW = widths.reduce((sum, bw) => sum + bw, 0) + gap * (activeList.length - 1);
         let curX = w * 0.5 - totalW / 2;
@@ -3394,12 +3563,12 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
         for (let i = 0; i < activeList.length; i++) {
           const btnId = activeList[i];
           const bw = widths[i];
-          ctx.fillStyle = BUTTON_META[btnId].color;
+          ctx.fillStyle = BUTTON_META[btnId]?.color ?? '#38bdf8';
           ctx.beginPath();
           ctx.roundRect(curX, pillY, bw, pillH, 8);
           ctx.fill();
           ctx.fillStyle = '#090d16';
-          ctx.fillText(BUTTON_META[btnId].shortLabel, curX + bw / 2, pillY + pillH / 2);
+          ctx.fillText(BUTTON_META[btnId]?.shortLabel ?? btnId, curX + bw / 2, pillY + pillH / 2);
           curX += bw + gap;
         }
         ctx.restore();
@@ -3409,16 +3578,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
 
       // 6. Interactive drag outlines when click-through is OFF (!isClickThrough)
       if (!isClickThroughRef.current) {
-        const dragLabel =
-          lang === 'en'
-            ? '✥ Drag'
-            : lang === 'ja'
-            ? '✥ ドラッグ'
-            : lang === 'ko'
-            ? '✥ 드래그'
-            : lang === 'zh-CN'
-            ? '✥ 拖动移动'
-            : '✥ 拖曳移動';
+        const dragLabel = t.dragMoveLabel;
         ctx.save();
         ctx.font = '700 11px system-ui, sans-serif';
         ctx.textAlign = 'left';
@@ -3528,8 +3688,8 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
               >
                 {t.reviewBtn} {showReview ? '▲' : '▼'}
               </button>
-              <button className="hud-btn" onClick={handleResetPositions} title={lang === 'en' ? 'Reset overlay block positions' : lang === 'ja' ? 'オーバーレイ配置をリセット' : lang === 'ko' ? '오버레이 위치 초기화' : lang === 'zh-CN' ? '重置所有面板位置' : '重置所有面板位置'}>
-                {lang === 'en' ? 'Reset Pos' : lang === 'ja' ? '位置リセット' : lang === 'ko' ? '위치 초기화' : '重置位置'}
+              <button className="hud-btn" onClick={handleResetPositions} title={t.resetPosTitle}>
+                {t.resetPosBtn}
               </button>
               <button className="hud-btn" onClick={() => resetRun(true)} title={`${t.restartBtn} (F8)`}>
                 <RotateCcw size={13} /> {t.restartBtn}
@@ -3541,9 +3701,9 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
           )}
           <span className={`passthrough-badge ${isClickThrough ? 'on' : 'off'}`}>
             <MousePointerClick size={12} />
-            {isClickThrough ? '穿透中 (F9 解除)' : '可點擊 (F9 穿透)'}
+            {isClickThrough ? t.clickThroughOn : t.clickThroughOff}
           </span>
-          <span className="hud-hotkey">F8 重來 · F10 選單</span>
+          <span className="hud-hotkey">{t.overlayHotkeyShort}</span>
         </div>
       </div>
 
@@ -3617,25 +3777,7 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
                   style={{ padding: '2px 8px', fontSize: 11 }}
                   onClick={toggleReviewLayout}
                 >
-                  {reviewLayout === 'vertical'
-                    ? lang === 'en'
-                      ? 'Horizontal'
-                      : lang === 'ja'
-                      ? '横並び'
-                      : lang === 'ko'
-                      ? '가로 카드'
-                      : lang === 'zh-CN'
-                      ? '旧版横排'
-                      : '舊版橫排'
-                    : lang === 'en'
-                    ? 'Vertical List'
-                    : lang === 'ja'
-                    ? '縦コマンド'
-                    : lang === 'ko'
-                    ? '세로 커맨드'
-                    : lang === 'zh-CN'
-                    ? '直式指令表'
-                    : '直式指令表'}
+                  {reviewLayout === 'vertical' ? t.reviewSwitchHorizontal : t.reviewSwitchVertical}
                 </button>
                 <button
                   type="button"
@@ -3944,9 +4086,9 @@ export const OverlayView: React.FC<OverlayViewProps> = ({
             <span
               key={btnId}
               className="overlay-input-pill"
-              style={{ backgroundColor: BUTTON_META[btnId].color }}
+              style={{ backgroundColor: BUTTON_META[btnId]?.color ?? '#38bdf8' }}
             >
-              {BUTTON_META[btnId].shortLabel}
+              {BUTTON_META[btnId]?.shortLabel ?? btnId}
             </span>
           ))}
         </div>

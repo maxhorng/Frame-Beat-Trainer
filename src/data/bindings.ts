@@ -1,4 +1,6 @@
-import { ActionButtonId, ButtonMeta, ControlMode, KeyBindingMap } from '../types/combo';
+import { ActionButtonId, ButtonMeta, ControlMode, GameId, KeyBindingMap } from '../types/combo';
+import { TEKKEN8_BUTTON_META, TEKKEN8_BUTTONS, TEKKEN8_DEFAULT_BINDINGS } from './tekken8Bindings';
+import { GGST_BUTTON_META, GGST_BUTTONS, GGST_DEFAULT_BINDINGS } from './ggstBindings';
 
 export const BUTTON_META: Record<ActionButtonId, ButtonMeta> = {
   // Directions
@@ -26,6 +28,12 @@ export const BUTTON_META: Record<ActionButtonId, ButtonMeta> = {
   PARRY: { id: 'PARRY', label: '精防 (Parry)', shortLabel: 'PARRY', color: '#34d399', category: 'system' },
   DI: { id: 'DI', label: '迸發 (DI)', shortLabel: 'DI', color: '#fb7185', category: 'system' },
   RESET: { id: 'RESET', label: '重置訓練場 (同步重來)', shortLabel: 'RESET', color: '#f59e0b', category: 'system' },
+
+  // Tekken 8 4-button + System
+  ...TEKKEN8_BUTTON_META,
+
+  // Guilty Gear -Strive- 5-button + System
+  ...GGST_BUTTON_META,
 };
 
 export const CLASSIC_BUTTONS: ActionButtonId[] = [
@@ -40,7 +48,9 @@ export const MODERN_BUTTONS: ActionButtonId[] = [
   'PARRY', 'DI', 'RESET',
 ];
 
-export function getButtonsForMode(mode: ControlMode): ActionButtonId[] {
+export function getButtonsForMode(mode: ControlMode, gameId: GameId = 'sf6'): ActionButtonId[] {
+  if (gameId === 'tekken8') return TEKKEN8_BUTTONS;
+  if (gameId === 'ggst') return GGST_BUTTONS;
   return mode === 'classic' ? CLASSIC_BUTTONS : MODERN_BUTTONS;
 }
 
@@ -70,7 +80,39 @@ export const DEFAULT_BINDINGS: KeyBindingMap = {
   PARRY: { keyboardCode: 'KeyH', gamepadButton: 6 }, // LT / L2
   DI: { keyboardCode: 'KeyP', gamepadButton: 4 },    // LB / L1
   RESET: { keyboardCode: 'F8', gamepadButton: 8 },   // F8 / Select (Share/Back)
+
+  // Tekken 8 defaults
+  T1: TEKKEN8_DEFAULT_BINDINGS.T1,
+  T2: TEKKEN8_DEFAULT_BINDINGS.T2,
+  T3: TEKKEN8_DEFAULT_BINDINGS.T3,
+  T4: TEKKEN8_DEFAULT_BINDINGS.T4,
+  HEAT: TEKKEN8_DEFAULT_BINDINGS.HEAT,
+  RAGE: TEKKEN8_DEFAULT_BINDINGS.RAGE,
+
+  // Guilty Gear -Strive- defaults
+  P: GGST_DEFAULT_BINDINGS.P,
+  K: GGST_DEFAULT_BINDINGS.K,
+  S: GGST_DEFAULT_BINDINGS.S,
+  HS: GGST_DEFAULT_BINDINGS.HS,
+  D: GGST_DEFAULT_BINDINGS.D,
+  DASH: GGST_DEFAULT_BINDINGS.DASH,
+  RC: GGST_DEFAULT_BINDINGS.RC,
+  FD: GGST_DEFAULT_BINDINGS.FD,
 };
+
+export function createTekken8DefaultBindings(): KeyBindingMap {
+  return {
+    ...DEFAULT_BINDINGS,
+    ...TEKKEN8_DEFAULT_BINDINGS,
+  };
+}
+
+export function createGgstDefaultBindings(): KeyBindingMap {
+  return {
+    ...DEFAULT_BINDINGS,
+    ...GGST_DEFAULT_BINDINGS,
+  };
+}
 
 export function formatKeyCode(code: string): string {
   if (code.startsWith('Key')) return code.slice(3);

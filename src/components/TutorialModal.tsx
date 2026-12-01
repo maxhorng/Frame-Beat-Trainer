@@ -46,7 +46,7 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
       // ignore storage failure
     }
   };
-  const t = I18N[lang];
+  const t = I18N[lang] ?? I18N['zh-TW'];
   const isEn = lang === 'en';
 
   const kReset = formatKeyCode(resetKeyCode || 'F8');

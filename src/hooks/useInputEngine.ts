@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActionButtonId, ControlMode, KeyBindingMap } from '../types/combo';
+import { ActionButtonId, ControlMode, GameId, KeyBindingMap } from '../types/combo';
 import { getButtonsForMode } from '../data/bindings';
 
 interface UseInputEngineOptions {
   mode: ControlMode;
+  gameId?: GameId;
   bindings: KeyBindingMap;
   syncReactState?: boolean;
   onActionPress?: (button: ActionButtonId, activeButtons: Set<ActionButtonId>) => void;
@@ -14,6 +15,7 @@ interface UseInputEngineOptions {
 
 export function useInputEngine({
   mode,
+  gameId = 'sf6',
   bindings,
   syncReactState = true,
   onActionPress,
@@ -40,9 +42,12 @@ export function useInputEngine({
   const modeRef = useRef(mode);
   modeRef.current = mode;
 
+  const gameIdRef = useRef<GameId>(gameId);
+  gameIdRef.current = gameId;
+
   useEffect(() => {
     const syncActiveActions = () => {
-      const allowedButtons = getButtonsForMode(modeRef.current);
+      const allowedButtons = getButtonsForMode(modeRef.current, gameIdRef.current);
       const currentBindings = bindingsRef.current;
       const nextActive = new Set<ActionButtonId>();
 
@@ -58,8 +63,33 @@ export function useInputEngine({
       }
 
       // Classic SF6 chord: MP + MK pressed simultaneously = Drive Parry / Drive Rush
-      if (modeRef.current === 'classic' && nextActive.has('MP') && nextActive.has('MK')) {
+      if (gameIdRef.current === 'sf6' && modeRef.current === 'classic' && nextActive.has('MP') && nextActive.has('MK')) {
         nextActive.add('PARRY');
+      }
+
+      // Tekken 8 chords:
+      // - 2 + 3 pressed simultaneously = Heat Burst (HEAT) — also works with dedicated 1-key HEAT bind
+      // - df + 1 + 2 pressed simultaneously = Rage Art (RAGE) — also works with dedicated 1-key RAGE bind
+      if (gameIdRef.current === 'tekken8') {
+        if (nextActive.has('T2') && nextActive.has('T3')) {
+          nextActive.add('HEAT');
+        }
+        if (nextActive.has('DOWN') && (nextActive.has('RIGHT') || nextActive.has('LEFT')) && nextActive.has('T1') && nextActive.has('T2')) {
+          nextActive.add('RAGE');
+        }
+      }
+
+      // Guilty Gear -Strive- chords:
+      // - Any 3 of P / K / S / HS pressed simultaneously (especially P+K+S) = Roman Cancel (RC)
+      if (gameIdRef.current === 'ggst') {
+        const rcCount =
+          (nextActive.has('P') ? 1 : 0) +
+          (nextActive.has('K') ? 1 : 0) +
+          (nextActive.has('S') ? 1 : 0) +
+          (nextActive.has('HS') ? 1 : 0);
+        if (rcCount >= 3) {
+          nextActive.add('RC');
+        }
       }
 
       // Detect rising edges

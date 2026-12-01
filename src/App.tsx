@@ -1,8 +1,21 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ChartLayoutMode, ComboData, ControlMode, KeyBindingMap, PlayerSide, StartTriggerMode } from './types/combo';
+import { ChartLayoutMode, ComboData, ControlMode, GameId, KeyBindingMap, PlayerSide, StartTriggerMode } from './types/combo';
 import { BUILTIN_COMBOS } from './data/combos';
-import { DEFAULT_BINDINGS } from './data/bindings';
-import { AppLang, DEFAULT_OVERLAY_HOTKEYS, OverlayHotkeys } from './data/i18n';
+import { TEKKEN8_BUILTIN_COMBOS } from './data/tekken8Combos';
+import { GGST_BUILTIN_COMBOS } from './data/ggstCombos';
+import { createGgstDefaultBindings, createTekken8DefaultBindings, DEFAULT_BINDINGS } from './data/bindings';
+import {
+  STORAGE_KEY_T8_BINDINGS,
+  STORAGE_KEY_T8_COMBOS,
+  STORAGE_KEY_T8_LAST_COMBO,
+} from './data/tekken8Bindings';
+import {
+  STORAGE_KEY_GGST_BINDINGS,
+  STORAGE_KEY_GGST_COMBOS,
+  STORAGE_KEY_GGST_LAST_COMBO,
+} from './data/ggstBindings';
+import { AppLang, DEFAULT_OVERLAY_HOTKEYS, getComboTitle, OverlayHotkeys } from './data/i18n';
+import { ONLINE_I18N } from './data/onlineI18n';
 import { MenuView } from './components/MenuView';
 import { GameHubView } from './components/GameHubView';
 import {
@@ -196,12 +209,108 @@ function loadCustomCombos(): ComboData[] {
   return [];
 }
 
+function loadT8Bindings(): KeyBindingMap {
+  const defaults = createTekken8DefaultBindings();
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_T8_BINDINGS);
+    if (raw) {
+      return { ...defaults, ...JSON.parse(raw) };
+    }
+  } catch {
+    // ignore
+  }
+  return defaults;
+}
+
+function loadT8CustomCombos(): ComboData[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_T8_COMBOS);
+    if (raw) return JSON.parse(raw) as ComboData[];
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+function getDefaultT8Combo(): ComboData {
+  return TEKKEN8_BUILTIN_COMBOS[0];
+}
+
+function loadInitialT8Combo(custom: ComboData[]): ComboData {
+  try {
+    const savedId = localStorage.getItem(STORAGE_KEY_T8_LAST_COMBO);
+    if (savedId) {
+      const found = [...TEKKEN8_BUILTIN_COMBOS, ...custom].find((c) => c.id === savedId);
+      if (found) return found;
+    }
+  } catch {
+    // ignore
+  }
+  return getDefaultT8Combo();
+}
+
+function loadGgstBindings(): KeyBindingMap {
+  const defaults = createGgstDefaultBindings();
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_GGST_BINDINGS);
+    if (raw) {
+      return { ...defaults, ...JSON.parse(raw) };
+    }
+  } catch {
+    // ignore
+  }
+  return defaults;
+}
+
+function loadGgstCustomCombos(): ComboData[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_GGST_COMBOS);
+    if (raw) return JSON.parse(raw) as ComboData[];
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+function getDefaultGgstCombo(custom: ComboData[] = []): ComboData | null {
+  return GGST_BUILTIN_COMBOS[0] ?? custom[0] ?? null;
+}
+
+function loadInitialGgstCombo(custom: ComboData[]): ComboData | null {
+  try {
+    const savedId = localStorage.getItem(STORAGE_KEY_GGST_LAST_COMBO);
+    if (savedId) {
+      const found = [...GGST_BUILTIN_COMBOS, ...custom].find((c) => c.id === savedId);
+      if (found) return found;
+    }
+  } catch {
+    // ignore
+  }
+  return getDefaultGgstCombo(custom);
+}
+
 export const App: React.FC = () => {
-  const [selectedGame, setSelectedGame] = useState<'sf6' | null>(null);
+  const [selectedGame, setSelectedGame] = useState<GameId | null>(null);
   const [customCombos, setCustomCombos] = useState<ComboData[]>(loadCustomCombos);
   const allCombos = [...BUILTIN_COMBOS, ...customCombos];
   const [selectedCombo, setSelectedCombo] = useState<ComboData>(() => loadInitialCombo(customCombos));
   const [mode, setMode] = useState<ControlMode>(() => selectedCombo.mode);
+
+  // Independent Tekken 8 state (never mutates SF6 storage or schema)
+  const [t8CustomCombos, setT8CustomCombos] = useState<ComboData[]>(loadT8CustomCombos);
+  const allT8Combos = [...TEKKEN8_BUILTIN_COMBOS, ...t8CustomCombos];
+  const [selectedT8Combo, setSelectedT8Combo] = useState<ComboData>(() => loadInitialT8Combo(t8CustomCombos));
+  const [t8Bindings, setT8Bindings] = useState<KeyBindingMap>(loadT8Bindings);
+
+  // Independent Guilty Gear -Strive- state (never mutates SF6 / Tekken 8 storage or schema)
+  const [ggstCustomCombos, setGgstCustomCombos] = useState<ComboData[]>(loadGgstCustomCombos);
+  const allGgstCombos = [...GGST_BUILTIN_COMBOS, ...ggstCustomCombos];
+  const [selectedGgstCombo, setSelectedGgstCombo] = useState<ComboData | null>(() => loadInitialGgstCombo(ggstCustomCombos));
+  const [ggstBindings, setGgstBindings] = useState<KeyBindingMap>(loadGgstBindings);
+
+  const activeGameId: GameId = selectedGame ?? 'sf6';
+  const isT8 = activeGameId === 'tekken8';
+  const isGgst = activeGameId === 'ggst';
 
   useEffect(() => {
     try {
@@ -210,6 +319,26 @@ export const App: React.FC = () => {
       // ignore
     }
   }, [selectedCombo.id]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY_T8_LAST_COMBO, selectedT8Combo.id);
+    } catch {
+      // ignore
+    }
+  }, [selectedT8Combo.id]);
+
+  useEffect(() => {
+    try {
+      if (selectedGgstCombo) {
+        localStorage.setItem(STORAGE_KEY_GGST_LAST_COMBO, selectedGgstCombo.id);
+      } else {
+        localStorage.removeItem(STORAGE_KEY_GGST_LAST_COMBO);
+      }
+    } catch {
+      // ignore
+    }
+  }, [selectedGgstCombo]);
   const [bindings, setBindings] = useState<KeyBindingMap>(loadBindings);
   const [lang, setLang] = useState<AppLang>(loadLang);
   const [overlayHotkeys, setOverlayHotkeys] = useState<OverlayHotkeys>(loadHotkeys);
@@ -286,6 +415,36 @@ export const App: React.FC = () => {
   isRecordingModeRef.current = isRecordingMode;
 
   const handleAddCombo = useCallback((combo: ComboData) => {
+    if (combo.gameId === 'tekken8' || selectedGame === 'tekken8') {
+      const normalized: ComboData = { ...combo, gameId: 'tekken8', mode: 'classic' };
+      setT8CustomCombos((prev) => {
+        const idx = prev.findIndex((c) => c.id === normalized.id);
+        const next = idx >= 0 ? prev.map((c, i) => (i === idx ? normalized : c)) : [...prev, normalized];
+        try {
+          localStorage.setItem(STORAGE_KEY_T8_COMBOS, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+      setSelectedT8Combo(normalized);
+      return;
+    }
+    if (combo.gameId === 'ggst' || selectedGame === 'ggst') {
+      const normalized: ComboData = { ...combo, gameId: 'ggst', mode: 'classic' };
+      setGgstCustomCombos((prev) => {
+        const idx = prev.findIndex((c) => c.id === normalized.id);
+        const next = idx >= 0 ? prev.map((c, i) => (i === idx ? normalized : c)) : [...prev, normalized];
+        try {
+          localStorage.setItem(STORAGE_KEY_GGST_COMBOS, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+      setSelectedGgstCombo(normalized);
+      return;
+    }
     setCustomCombos((prev) => {
       const idx = prev.findIndex((c) => c.id === combo.id);
       const next = idx >= 0 ? prev.map((c, i) => (i === idx ? combo : c)) : [...prev, combo];
@@ -297,9 +456,35 @@ export const App: React.FC = () => {
       return next;
     });
     setSelectedCombo(combo);
-  }, []);
+  }, [selectedGame]);
 
   const handleDeleteCombo = useCallback((comboId: string) => {
+    if (selectedGame === 'tekken8') {
+      setT8CustomCombos((prev) => {
+        const next = prev.filter((c) => c.id !== comboId);
+        try {
+          localStorage.setItem(STORAGE_KEY_T8_COMBOS, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+      setSelectedT8Combo((curr) => (curr.id === comboId ? getDefaultT8Combo() : curr));
+      return;
+    }
+    if (selectedGame === 'ggst') {
+      setGgstCustomCombos((prev) => {
+        const next = prev.filter((c) => c.id !== comboId);
+        try {
+          localStorage.setItem(STORAGE_KEY_GGST_COMBOS, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        setSelectedGgstCombo((curr) => (curr?.id === comboId ? getDefaultGgstCombo(next) : curr));
+        return next;
+      });
+      return;
+    }
     setCustomCombos((prev) => {
       const next = prev.filter((c) => c.id !== comboId);
       try {
@@ -310,9 +495,35 @@ export const App: React.FC = () => {
       return next;
     });
     setSelectedCombo((curr) => (curr.id === comboId ? getDefaultCombo() : curr));
-  }, []);
+  }, [selectedGame]);
 
   const handleUpdateCombo = useCallback((updated: ComboData) => {
+    if (updated.gameId === 'tekken8' || selectedGame === 'tekken8') {
+      setT8CustomCombos((prev) => {
+        const next = prev.map((c) => (c.id === updated.id ? updated : c));
+        try {
+          localStorage.setItem(STORAGE_KEY_T8_COMBOS, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+      setSelectedT8Combo((curr) => (curr.id === updated.id ? updated : curr));
+      return;
+    }
+    if (updated.gameId === 'ggst' || selectedGame === 'ggst') {
+      setGgstCustomCombos((prev) => {
+        const next = prev.map((c) => (c.id === updated.id ? updated : c));
+        try {
+          localStorage.setItem(STORAGE_KEY_GGST_COMBOS, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+      setSelectedGgstCombo((curr) => (curr?.id === updated.id ? updated : curr));
+      return;
+    }
     setCustomCombos((prev) => {
       const next = prev.map((c) => (c.id === updated.id ? updated : c));
       try {
@@ -323,7 +534,7 @@ export const App: React.FC = () => {
       return next;
     });
     setSelectedCombo((curr) => (curr.id === updated.id ? updated : curr));
-  }, []);
+  }, [selectedGame]);
 
   const commitRecordedDraftIfAny = useCallback(() => {
     if (isRecordingModeRef.current && recordedDraftRef.current) {
@@ -338,6 +549,24 @@ export const App: React.FC = () => {
   }, [handleAddCombo]);
 
   const handleChangeBindings = (next: KeyBindingMap) => {
+    if (isT8) {
+      setT8Bindings(next);
+      try {
+        localStorage.setItem(STORAGE_KEY_T8_BINDINGS, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return;
+    }
+    if (isGgst) {
+      setGgstBindings(next);
+      try {
+        localStorage.setItem(STORAGE_KEY_GGST_BINDINGS, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return;
+    }
     setBindings(next);
     try {
       localStorage.setItem(STORAGE_KEY_BINDINGS, JSON.stringify(next));
@@ -467,14 +696,20 @@ export const App: React.FC = () => {
     }
   };
 
+  const activeBindings = isT8 ? t8Bindings : isGgst ? ggstBindings : bindings;
+  const activeCombos = isT8 ? allT8Combos : isGgst ? allGgstCombos : allCombos;
+  const activeCustomCombos = isT8 ? t8CustomCombos : isGgst ? ggstCustomCombos : customCombos;
+  const activeSelectedCombo = isT8 ? selectedT8Combo : isGgst ? selectedGgstCombo : selectedCombo;
+  const activeMode: ControlMode = isT8 || isGgst ? 'classic' : mode;
+
   useEffect(() => {
     window.electronAPI?.setHotkeys?.({
       clickThrough: overlayHotkeys.clickThrough,
       exitOverlay: overlayHotkeys.exitOverlay,
       toggleReview: overlayHotkeys.toggleReview,
-      restart: bindings.RESET?.keyboardCode || 'F8',
+      restart: activeBindings.RESET?.keyboardCode || 'F8',
     });
-  }, [overlayHotkeys, bindings.RESET?.keyboardCode]);
+  }, [overlayHotkeys, activeBindings.RESET?.keyboardCode]);
 
   useEffect(() => {
     const unsubState = window.electronAPI?.onOverlayStateChanged((state) => {
@@ -498,6 +733,7 @@ export const App: React.FC = () => {
   }, [commitRecordedDraftIfAny]);
 
   const handleStartOverlay = async () => {
+    if (!activeSelectedCombo) return;
     setIsRecordingMode(false);
     if (window.electronAPI) {
       const state = await window.electronAPI.setOverlayMode(true, lowPerfMode);
@@ -544,6 +780,8 @@ export const App: React.FC = () => {
     await handleExitOverlay();
   };
 
+  const onlineT = ONLINE_I18N[lang] ?? ONLINE_I18N['zh-TW'];
+
   const [deepLinkPrompt, setDeepLinkPrompt] = useState<{
     id: string;
     loading: boolean;
@@ -587,11 +825,11 @@ export const App: React.FC = () => {
         id: comboId,
         loading: false,
         downloading: false,
-        error: err instanceof Error ? err.message : '無法讀取連段資訊',
+        error: err instanceof Error ? err.message : onlineT.sharedComboLoadErr,
         item: null,
       });
     }
-  }, []);
+  }, [onlineT.sharedComboLoadErr]);
 
   useEffect(() => {
     window.electronAPI?.consumeDeepLinkCombo?.().then((id) => {
@@ -617,7 +855,7 @@ export const App: React.FC = () => {
           ? {
               ...prev,
               downloading: false,
-              error: err instanceof Error ? err.message : '下載失敗，請稍後再試',
+              error: err instanceof Error ? err.message : onlineT.sharedComboDownloadErr,
             }
           : null
       );
@@ -627,9 +865,11 @@ export const App: React.FC = () => {
   if (isOverlayMode && isRecordingMode) {
     return (
       <RecordOverlayView
-        mode={mode}
+        gameId={activeGameId}
+        mode={activeMode}
         characterId={recordingCharId}
-        bindings={bindings}
+        bindings={activeBindings}
+        lang={lang}
         isClickThrough={isClickThrough}
         onSyncDraft={handleSyncDraft}
         onFinishRecord={handleFinishRecord}
@@ -637,12 +877,13 @@ export const App: React.FC = () => {
     );
   }
 
-  if (isOverlayMode) {
+  if (isOverlayMode && activeSelectedCombo) {
     return (
       <OverlayView
-        mode={mode}
-        combo={selectedCombo}
-        bindings={bindings}
+        gameId={activeGameId}
+        mode={activeMode}
+        combo={activeSelectedCombo}
+        bindings={activeBindings}
         lang={lang}
         triggerMode={triggerMode}
         playerSide={playerSide}
@@ -667,6 +908,8 @@ export const App: React.FC = () => {
         lang={lang}
         onChangeLang={handleChangeLang}
         sf6ComboCount={allCombos.length}
+        tekken8ComboCount={allT8Combos.length}
+        ggstComboCount={allGgstCombos.length}
         onSelectGame={(g) => setSelectedGame(g)}
       />
     );
@@ -675,17 +918,18 @@ export const App: React.FC = () => {
   return (
     <>
     <MenuView
-      mode={mode}
+      gameId={activeGameId}
+      mode={activeMode}
       onChangeMode={setMode}
       onBackToGames={() => setSelectedGame(null)}
-      combos={allCombos}
-      customComboIds={new Set(customCombos.map((c) => c.id))}
-      selectedCombo={selectedCombo}
-      onSelectCombo={setSelectedCombo}
+      combos={activeCombos}
+      customComboIds={new Set(activeCustomCombos.map((c) => c.id))}
+      selectedCombo={activeSelectedCombo}
+      onSelectCombo={isT8 ? setSelectedT8Combo : isGgst ? setSelectedGgstCombo : setSelectedCombo}
       onAddCombo={handleAddCombo}
       onDeleteCombo={handleDeleteCombo}
       onUpdateCombo={handleUpdateCombo}
-      bindings={bindings}
+      bindings={activeBindings}
       onChangeBindings={handleChangeBindings}
       lang={lang}
       onChangeLang={handleChangeLang}
@@ -749,25 +993,23 @@ export const App: React.FC = () => {
           }}
         >
           <div style={{ fontSize: 12, fontWeight: 800, color: '#38bdf8', marginBottom: 6 }}>
-            {lang === 'en' ? 'Shared Online Combo' : '收到分享連段'} ({deepLinkPrompt.id})
+            {onlineT.sharedComboHeader} ({deepLinkPrompt.id})
           </div>
           {deepLinkPrompt.loading ? (
             <div style={{ fontSize: 14, color: '#cbd5e1', padding: '14px 0' }}>
-              {lang === 'en' ? 'Loading combo details...' : '正在讀取連段資訊...'}
+              {onlineT.sharedComboLoading}
             </div>
           ) : deepLinkPrompt.item ? (
             <>
               <div style={{ fontSize: 18, fontWeight: 900, marginBottom: 6 }}>
-                {deepLinkPrompt.item.title}
+                {getComboTitle(deepLinkPrompt.item, lang)}
               </div>
               <div style={{ fontSize: 13, color: '#94a3b8', marginBottom: 14 }}>
                 {deepLinkPrompt.item.characterName} · {deepLinkPrompt.item.mode.toUpperCase()} ·{' '}
-                {deepLinkPrompt.item.difficulty} · {lang === 'en' ? 'By' : '作者'} {deepLinkPrompt.item.author}
+                {deepLinkPrompt.item.difficulty} · {onlineT.author} {deepLinkPrompt.item.author}
               </div>
               <div style={{ fontSize: 14, color: '#e2e8f0', marginBottom: 16 }}>
-                {lang === 'en'
-                  ? 'Do you want to download and import this combo?'
-                  : '請問要下載並匯入這條連段嗎？'}
+                {onlineT.sharedComboConfirm}
               </div>
             </>
           ) : null}
@@ -783,7 +1025,7 @@ export const App: React.FC = () => {
               onClick={() => setDeepLinkPrompt(null)}
               disabled={deepLinkPrompt.downloading}
             >
-              {lang === 'en' ? 'Cancel' : '取消'}
+              {onlineT.cancel}
             </button>
             {deepLinkPrompt.item && (
               <button
@@ -794,12 +1036,8 @@ export const App: React.FC = () => {
                 disabled={deepLinkPrompt.downloading}
               >
                 {deepLinkPrompt.downloading
-                  ? lang === 'en'
-                    ? 'Downloading...'
-                    : '下載中...'
-                  : lang === 'en'
-                  ? 'Download & Import'
-                  : '立即下載並匯入'}
+                  ? onlineT.sharedComboDownloading
+                  : onlineT.sharedComboDownloadBtn}
               </button>
             )}
           </div>

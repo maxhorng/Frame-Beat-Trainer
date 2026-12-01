@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import type { ComboData } from '../types/combo';
 import { CHARACTERS } from '../data/combos';
-import { AppLang, translateTag } from '../data/i18n';
+import { AppLang, getComboTitle, translateTag } from '../data/i18n';
 import { ONLINE_I18N, OnlineI18n } from '../data/onlineI18n';
 import { isOnlineConfigured } from '../config/online';
 import { sanitizeForUpload, validateCombo } from '../schema/comboSchema';
@@ -139,7 +139,7 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
   onDownloaded,
   onClose,
 }) => {
-  const t = ONLINE_I18N[lang];
+  const t = ONLINE_I18N[lang] ?? ONLINE_I18N['zh-TW'];
   const configured = isOnlineConfigured();
 
   const uploadableCombos = useMemo(
@@ -213,11 +213,7 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
   const handleSaveMyVideoUrl = async (id: string) => {
     if (savingVideoId) return;
     if (!isAllowedVideoUrl(editingVideoUrl)) {
-      setVideoEditError(
-        lang === 'en'
-          ? 'Only https:// YouTube (youtube.com / youtu.be) or X (x.com / twitter.com) links are allowed.'
-          : '僅允許 https:// 的 YouTube（youtube.com / youtu.be）或 X（x.com / twitter.com）連結！'
-      );
+      setVideoEditError(t.errVideoUrlInvalid);
       return;
     }
     setSavingVideoId(id);
@@ -229,7 +225,7 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
       setEditingVideoId(null);
       setEditingVideoUrl('');
     } catch (err) {
-      setVideoEditError(err instanceof Error ? err.message : '更新失敗');
+      setVideoEditError(err instanceof Error ? err.message : t.errUpdateFailed);
     } finally {
       setSavingVideoId(null);
     }
@@ -495,10 +491,7 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
     if (!isAllowedVideoUrl(uploadVideoUrl)) {
       setUploadResult({
         ok: false,
-        text:
-          lang === 'en'
-            ? 'Only https:// YouTube (youtube.com / youtu.be) or X (x.com / twitter.com) links are allowed.'
-            : '示範影片僅允許 https:// 的 YouTube 或 X.com 連結！',
+        text: t.errVideoUrlInvalid,
       });
       return;
     }
@@ -1022,7 +1015,7 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
                   const accent = charMeta?.accent ?? '#38bdf8';
                   const liked = likedIds.has(item.id);
                   const isDownloaded = downloadedOnlineIds.has(item.id) || justDownloadedIds.has(item.id);
-                  const displayTitle = lang === 'en' && item.titleEn ? item.titleEn : item.title;
+                  const displayTitle = getComboTitle(item, lang);
 
                   return (
                     <div
@@ -1185,7 +1178,7 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
                             <button
                               type="button"
                               onClick={() => handleCopyShareLink(item.id)}
-                              title="複製分享連結"
+                              title={t.copyShareLinkTitle}
                               style={{
                                 display: 'inline-flex',
                                 alignItems: 'center',
@@ -1202,13 +1195,7 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
                             >
                               {copiedLinkId === item.id ? <Check size={11} /> : <Copy size={11} />}
                               <span>
-                                {copiedLinkId === item.id
-                                  ? lang === 'en'
-                                    ? 'Link Copied'
-                                    : '已複製連結'
-                                  : lang === 'en'
-                                  ? 'Share Link'
-                                  : '分享連結'}
+                                {copiedLinkId === item.id ? t.linkCopied : t.shareLink}
                               </span>
                             </button>
                             {item.videoUrl && (
@@ -1228,7 +1215,7 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
                                   textDecoration: 'none',
                                 }}
                               >
-                                {lang === 'en' ? 'Demo Video' : '示範影片'}
+                                {t.demoVideo}
                               </a>
                             )}
                           </span>
@@ -1391,7 +1378,7 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
                             {item.characterName}
                           </span>
                           <span style={{ fontWeight: 700, fontSize: 13.5, color: '#f8fafc' }}>
-                            {item.title}
+                            {getComboTitle(item, lang)}
                           </span>
                         </div>
                         <div
@@ -1443,7 +1430,7 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
                             <button
                               type="button"
                               onClick={() => handleCopyShareLink(item.id)}
-                              title="複製分享連結"
+                              title={t.copyShareLinkTitle}
                               style={{
                                 display: 'inline-flex',
                                 alignItems: 'center',
@@ -1460,13 +1447,7 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
                             >
                               {copiedLinkId === item.id ? <Check size={11} /> : <Copy size={11} />}
                               <span>
-                                {copiedLinkId === item.id
-                                  ? lang === 'en'
-                                    ? 'Link Copied'
-                                    : '已複製連結'
-                                  : lang === 'en'
-                                  ? 'Share Link'
-                                  : '分享連結'}
+                                {copiedLinkId === item.id ? t.linkCopied : t.shareLink}
                               </span>
                             </button>
                             {item.videoUrl && (
@@ -1486,7 +1467,7 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
                                   textDecoration: 'none',
                                 }}
                               >
-                                {lang === 'en' ? 'Demo Video' : '示範影片'}
+                                {t.demoVideo}
                               </a>
                             )}
                           </span>
@@ -1525,7 +1506,7 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
                                 style={{ padding: '5px 10px', fontSize: 11.5 }}
                                 onClick={() => handleSaveMyVideoUrl(item.id)}
                               >
-                                {savingVideoId === item.id ? '...' : lang === 'en' ? 'Save' : '儲存'}
+                                {savingVideoId === item.id ? '...' : t.save}
                               </button>
                               <button
                                 type="button"
@@ -1536,7 +1517,7 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
                                   setVideoEditError(null);
                                 }}
                               >
-                                {lang === 'en' ? 'Cancel' : '取消'}
+                                {t.cancel}
                               </button>
                             </div>
                             {videoEditError && (
@@ -1557,7 +1538,7 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
                             setVideoEditError(null);
                           }}
                         >
-                          {lang === 'en' ? 'Edit Video' : '編輯影片'}
+                          {t.editVideo}
                         </button>
                         {confirmDeleteId === item.id ? (
                           <>
@@ -1698,9 +1679,7 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                   <label style={{ fontSize: 12, fontWeight: 700, color: '#cbd5e1' }}>
-                    {lang === 'en'
-                      ? 'Demo Video URL (optional — YouTube or X.com only)'
-                      : '示範影片連結（選填，僅限 YouTube 或 X.com）'}
+                    {t.demoVideoUrlLabel}
                   </label>
                   <input
                     type="url"
