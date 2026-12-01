@@ -185,36 +185,6 @@ function drawRealStickLeftPad(
     '7': { x: padX - diag, y: padY - diag, arrow: '↖' },
   };
 
-  // GGST-style Virtual Arcade Joystick Gate Housing (always visible!)
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(padX, padY, ringR + btnR * 0.72, 0, Math.PI * 2);
-  ctx.fillStyle = solidFill ? 'rgba(9, 13, 22, 0.96)' : 'rgba(9, 13, 22, 0.62)';
-  ctx.fill();
-  ctx.lineWidth = 3 * buttonScale;
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
-  ctx.stroke();
-
-  // Inner octagonal/circular gate well
-  ctx.beginPath();
-  ctx.arc(padX, padY, ringR * 0.92, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-  ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
-  ctx.stroke();
-
-  // Subtle crosshair guide inside gate
-  ctx.beginPath();
-  ctx.moveTo(padX - ringR * 0.85, padY);
-  ctx.lineTo(padX + ringR * 0.85, padY);
-  ctx.moveTo(padX, padY - ringR * 0.85);
-  ctx.lineTo(padX, padY + ringR * 0.85);
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  ctx.restore();
-
   // Base ghosted 8-way compass ring
   (['8', '9', '6', '3', '2', '1', '4', '7'] as const).forEach((d) => {
     const c = dirCoord[d];
@@ -321,11 +291,7 @@ function drawRealStickLeftPad(
     ctx.restore();
   }
 
-  // 3. Always-visible GGST-style Virtual Arcade Joystick (shaft + glossy ball-top)
-  let bx = padX;
-  let by = padY;
-  let curDir = '5';
-  let curArrow = '5';
+  // 3. Gliding osu! slider ball at live recorded stick position (interpolated smoothly)
   let activeIdx = -1;
   for (let i = 0; i < inputHistory.length; i++) {
     const ev = inputHistory[i];
@@ -336,11 +302,10 @@ function drawRealStickLeftPad(
   }
   if (activeIdx !== -1) {
     const ev = inputHistory[activeIdx];
-    curDir = mirrorNumpadDir(ev.dir, isRight);
+    const curDir = mirrorNumpadDir(ev.dir, isRight);
     const curPt = dirCoord[curDir] ?? dirCoord['5'];
-    curArrow = curDir === '5' ? '5' : curPt.arrow;
-    bx = curPt.x;
-    by = curPt.y;
+    let bx = curPt.x;
+    let by = curPt.y;
     const nextEv = inputHistory[activeIdx + 1];
     if (nextEv && !(ev.dir === '5' && ev.durationFrames > 18)) {
       const evEnd = ev.startFrame + Math.max(1, ev.durationFrames);
@@ -352,36 +317,27 @@ function drawRealStickLeftPad(
         by = curPt.y + (nextPt.y - curPt.y) * t;
       }
     }
+    const isShortNeutral = curDir === '5' && ev.durationFrames <= 18;
+    if (curDir !== '5' || isShortNeutral) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(bx, by, (isShortNeutral ? 20 : 26) * buttonScale, 0, Math.PI * 2);
+      ctx.fillStyle = isShortNeutral ? '#38bdf8' : trailColor;
+      if (!lowPerfMode) {
+        ctx.shadowColor = isShortNeutral ? '#38bdf8' : trailColor;
+        ctx.shadowBlur = 16;
+      }
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      ctx.fillStyle = '#090d16';
+      ctx.font = `900 ${Math.round((isShortNeutral ? 14 : 18) * buttonScale)}px system-ui, sans-serif`;
+      ctx.fillText(isShortNeutral ? '5' : curPt.arrow, bx, by);
+      ctx.restore();
+    }
   }
-
-  // Always-visible clean joystick ball (cyan at neutral 5, vivid magenta when moving along inputHistory)
-  const isTilted = Math.hypot(bx - padX, by - padY) > 3;
-  ctx.save();
-  const ballR = (isTilted ? 26 : 22) * buttonScale;
-  const ballColor = isTilted ? trailColor : '#38bdf8';
-  ctx.beginPath();
-  ctx.arc(bx, by, ballR, 0, Math.PI * 2);
-  ctx.fillStyle = ballColor;
-  if (!lowPerfMode) {
-    ctx.shadowColor = ballColor;
-    ctx.shadowBlur = isTilted ? 18 : 10;
-  }
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = '#ffffff';
-  ctx.stroke();
-
-  // Glossy specular highlight on upper-left of ball-top
-  ctx.beginPath();
-  ctx.arc(bx - ballR * 0.28, by - ballR * 0.28, ballR * 0.26, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
-  ctx.fill();
-
-  ctx.fillStyle = '#090d16';
-  ctx.font = `900 ${Math.round((isTilted ? 17 : 13) * buttonScale)}px system-ui, sans-serif`;
-  ctx.fillText(curArrow, bx, by);
-  ctx.restore();
 
   // Subtle badge below compass
   ctx.save();
