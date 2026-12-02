@@ -18,6 +18,7 @@ import type { ComboData, GameId } from '../types/combo';
 import { CHARACTERS } from '../data/combos';
 import { GGST_CHARACTERS } from '../data/ggstCombos';
 import { TEKKEN8_CHARACTERS } from '../data/tekken8Combos';
+import { getTekkenFloorLabel, getTekkenStageLabel, TEKKEN8_STAGE_UI } from '../data/tekken8Stages';
 import { AppLang, getComboTitle, translateTag } from '../data/i18n';
 import { ONLINE_I18N, OnlineI18n } from '../data/onlineI18n';
 import { isOnlineConfigured } from '../config/online';
@@ -147,6 +148,7 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
     () => (gameId === 'ggst' ? GGST_CHARACTERS : gameId === 'tekken8' ? TEKKEN8_CHARACTERS : CHARACTERS),
     [gameId]
   );
+  const t8Ui = TEKKEN8_STAGE_UI[lang] ?? TEKKEN8_STAGE_UI['zh-TW'];
   const t = ONLINE_I18N[lang] ?? ONLINE_I18N['zh-TW'];
   const configured = isOnlineConfigured();
 
@@ -876,8 +878,8 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
                 <option value="">
                   {t.position}: {t.all}
                 </option>
-                <option value="midscreen">{gameId === 'tekken8' ? (lang === 'en' ? 'Open' : '空曠') : t.midscreen}</option>
-                <option value="corner">{gameId === 'tekken8' ? (lang === 'en' ? 'Wall / Corner' : '牆邊 / 角落') : t.corner}</option>
+                <option value="midscreen">{gameId === 'tekken8' ? t8Ui.openPos : t.midscreen}</option>
+                <option value="corner">{gameId === 'tekken8' ? t8Ui.wallPos : t.corner}</option>
               </select>
 
               {gameId === 'tekken8' && (
@@ -888,10 +890,10 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
                     style={selectStyle}
                     aria-label="Stage"
                   >
-                    <option value="">{lang === 'en' ? 'Stage: All' : '地圖：全部'}</option>
+                    <option value="">{t8Ui.stageAll}</option>
                     {TEKKEN8_STAGES.map((st) => (
                       <option key={st} value={st}>
-                        {st}
+                        {getTekkenStageLabel(st, lang)}
                       </option>
                     ))}
                   </select>
@@ -901,10 +903,10 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
                     style={selectStyle}
                     aria-label="Floor"
                   >
-                    <option value="">{lang === 'en' ? 'Floor: All' : '層數：全部'}</option>
+                    <option value="">{t8Ui.floorAll}</option>
                     {TEKKEN8_FLOORS.map((fl) => (
                       <option key={fl} value={fl}>
-                        {fl}
+                        {getTekkenFloorLabel(fl, lang)}
                       </option>
                     ))}
                   </select>
@@ -1134,14 +1136,10 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
                             >
                               {item.position === 'corner'
                                 ? gameId === 'tekken8'
-                                  ? lang === 'en'
-                                    ? 'Wall / Corner'
-                                    : '牆邊 / 角落'
+                                  ? t8Ui.wallPos
                                   : t.corner
                                 : gameId === 'tekken8'
-                                ? lang === 'en'
-                                  ? 'Open'
-                                  : '空曠'
+                                ? t8Ui.openPos
                                 : t.midscreen}
                             </span>
                           )}
@@ -1157,7 +1155,7 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
                                 border: '1px solid rgba(56, 189, 248, 0.35)',
                               }}
                             >
-                              {item.stageName}
+                              {getTekkenStageLabel(item.stageName, lang)}
                             </span>
                           )}
                           {item.stageFloor && (
@@ -1172,7 +1170,7 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
                                 border: '1px solid rgba(168, 85, 247, 0.4)',
                               }}
                             >
-                              {item.stageFloor}
+                              {getTekkenFloorLabel(item.stageFloor, lang)}
                             </span>
                           )}
                           {renderDifficultyBadge(item.difficulty)}
@@ -1783,9 +1781,9 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
                       onChange={(e) => setUploadPosition(e.target.value as '' | 'midscreen' | 'corner')}
                       style={selectStyle}
                     >
-                      <option value="">{lang === 'en' ? 'Not specified' : '未指定'}</option>
-                      <option value="midscreen">{gameId === 'tekken8' ? (lang === 'en' ? 'Open' : '空曠') : t.midscreen}</option>
-                      <option value="corner">{gameId === 'tekken8' ? (lang === 'en' ? 'Wall / Corner' : '牆邊 / 角落') : t.corner}</option>
+                      <option value="">{t8Ui.notSpecified}</option>
+                      <option value="midscreen">{gameId === 'tekken8' ? t8Ui.openPos : t.midscreen}</option>
+                      <option value="corner">{gameId === 'tekken8' ? t8Ui.wallPos : t.corner}</option>
                     </select>
                   </div>
 
@@ -1793,34 +1791,34 @@ export const OnlineCombosModal: React.FC<OnlineCombosModalProps> = ({
                     <>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 160, flex: 1 }}>
                         <label style={{ fontSize: 12, fontWeight: 700, color: '#cbd5e1' }}>
-                          {lang === 'en' ? 'Stage (optional)' : '地圖（選填）'}
+                          {t8Ui.stageLabel}
                         </label>
                         <select
                           value={uploadStage}
                           onChange={(e) => setUploadStage(e.target.value)}
                           style={selectStyle}
                         >
-                          <option value="">{lang === 'en' ? 'Any Stage' : '不限地圖'}</option>
+                          <option value="">{t8Ui.stageAny}</option>
                           {TEKKEN8_STAGES.map((st) => (
                             <option key={st} value={st}>
-                              {st}
+                              {getTekkenStageLabel(st, lang)}
                             </option>
                           ))}
                         </select>
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 140, flex: 1 }}>
                         <label style={{ fontSize: 12, fontWeight: 700, color: '#cbd5e1' }}>
-                          {lang === 'en' ? 'Floor / Break (optional)' : '地圖層數 / 破牆（選填）'}
+                          {t8Ui.floorLabel}
                         </label>
                         <select
                           value={uploadFloor}
                           onChange={(e) => setUploadFloor(e.target.value)}
                           style={selectStyle}
                         >
-                          <option value="">{lang === 'en' ? 'Any Floor' : '不限層數'}</option>
+                          <option value="">{t8Ui.floorAny}</option>
                           {TEKKEN8_FLOORS.map((fl) => (
                             <option key={fl} value={fl}>
-                              {fl}
+                              {getTekkenFloorLabel(fl, lang)}
                             </option>
                           ))}
                         </select>

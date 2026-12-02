@@ -32,6 +32,8 @@ import {
 } from '../types/combo';
 import { CHARACTERS } from '../data/combos';
 import { TEKKEN8_CHARACTERS } from '../data/tekken8Combos';
+import { TEKKEN8_FLOORS, TEKKEN8_STAGES } from '../schema/comboSchema';
+import { getTekkenFloorLabel, getTekkenStageLabel, TEKKEN8_STAGE_UI } from '../data/tekken8Stages';
 import { GGST_CHARACTERS } from '../data/ggstCombos';
 import { BUTTON_META, formatKeyCode } from '../data/bindings';
 import { AppLang, getCharacterSubName, getComboTitle, I18N, OverlayHotkeys, translateTag } from '../data/i18n';
@@ -188,6 +190,9 @@ export const MenuView: React.FC<MenuViewProps> = ({
   });
   const [difficultyFilter, setDifficultyFilter] = useState<'ALL' | ComboData['difficulty']>('ALL');
   const [positionFilter, setPositionFilter] = useState<'ALL' | 'midscreen' | 'corner'>('ALL');
+  const [stageFilter, setStageFilter] = useState<string>('');
+  const [floorFilter, setFloorFilter] = useState<string>('');
+  const t8Ui = TEKKEN8_STAGE_UI[lang] ?? TEKKEN8_STAGE_UI['zh-TW'];
   const [isFirstTimeKeybind, setIsFirstTimeKeybind] = useState<boolean>(() => {
     try {
       return localStorage.getItem(STORAGE_KEY_SEEN_TUTORIAL) !== '1';
@@ -216,6 +221,8 @@ export const MenuView: React.FC<MenuViewProps> = ({
   const [editName, setEditName] = useState('');
   const [editDifficulty, setEditDifficulty] = useState<ComboData['difficulty']>('Intermediate');
   const [editPosition, setEditPosition] = useState<'midscreen' | 'corner'>('midscreen');
+  const [editStage, setEditStage] = useState<string>('');
+  const [editFloor, setEditFloor] = useState<string>('');
   const [editTags, setEditTags] = useState('');
   const [unlockedIds, setUnlockedIds] = useState<Set<string>>(new Set());
   const [latestReleaseTag, setLatestReleaseTag] = useState<string | null>(null);
@@ -369,10 +376,12 @@ export const MenuView: React.FC<MenuViewProps> = ({
         if (difficultyFilter !== 'ALL' && c.difficulty !== difficultyFilter) return false;
         if (positionFilter === 'corner' && !isCornerCombo(c)) return false;
         if (positionFilter === 'midscreen' && isCornerCombo(c)) return false;
+        if (gameId === 'tekken8' && stageFilter && c.stageName !== stageFilter) return false;
+        if (gameId === 'tekken8' && floorFilter && c.stageFloor !== floorFilter) return false;
         return true;
       })
       .sort((a, b) => diffOrder[a.difficulty] - diffOrder[b.difficulty]);
-  }, [combos, isSingleModeGame, mode, selectedCharId, difficultyFilter, positionFilter]);
+  }, [combos, gameId, isSingleModeGame, mode, selectedCharId, difficultyFilter, positionFilter, stageFilter, floorFilter]);
 
   const openEditModal = (e: React.MouseEvent, combo: ComboData) => {
     e.stopPropagation();
@@ -387,6 +396,8 @@ export const MenuView: React.FC<MenuViewProps> = ({
     setEditName(middle);
     setEditDifficulty(combo.difficulty);
     setEditPosition(pos);
+    setEditStage(combo.stageName ?? '');
+    setEditFloor(combo.stageFloor ?? '');
     setEditTags(
       combo.tags
         .filter((tg) => !/^(角落|角落限定|非角落|實機錄製|60fps原味)$/i.test(tg))
@@ -412,6 +423,8 @@ export const MenuView: React.FC<MenuViewProps> = ({
       title: newTitle,
       difficulty: editDifficulty,
       position: editPosition,
+      stageName: gameId === 'tekken8' ? (editStage || undefined) : editingCombo.stageName,
+      stageFloor: gameId === 'tekken8' ? (editFloor || undefined) : editingCombo.stageFloor,
       tags: nextTags,
     });
     setEditingCombo(null);
@@ -1107,6 +1120,55 @@ export const MenuView: React.FC<MenuViewProps> = ({
                 </button>
               );
             })}
+            {gameId === 'tekken8' && (
+              <>
+                <span style={{ color: 'rgba(148, 163, 184, 0.35)', margin: '0 2px' }}>|</span>
+                <select
+                  value={stageFilter}
+                  onChange={(e) => setStageFilter(e.target.value)}
+                  style={{
+                    padding: '3px 8px',
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    borderRadius: 999,
+                    border: stageFilter ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.28)',
+                    background: stageFilter ? 'rgba(56, 189, 248, 0.2)' : 'rgba(15, 23, 42, 0.85)',
+                    color: stageFilter ? '#7dd3fc' : '#cbd5e1',
+                    outline: 'none',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <option value="" style={{ background: '#0f172a' }}>{t8Ui.stageAll}</option>
+                  {TEKKEN8_STAGES.map((st) => (
+                    <option key={st} value={st} style={{ background: '#0f172a' }}>
+                      {getTekkenStageLabel(st, lang)}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={floorFilter}
+                  onChange={(e) => setFloorFilter(e.target.value)}
+                  style={{
+                    padding: '3px 8px',
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    borderRadius: 999,
+                    border: floorFilter ? '1px solid #c084fc' : '1px solid rgba(148, 163, 184, 0.28)',
+                    background: floorFilter ? 'rgba(168, 85, 247, 0.22)' : 'rgba(15, 23, 42, 0.85)',
+                    color: floorFilter ? '#d8b4fe' : '#cbd5e1',
+                    outline: 'none',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <option value="" style={{ background: '#0f172a' }}>{t8Ui.floorAll}</option>
+                  {TEKKEN8_FLOORS.map((fl) => (
+                    <option key={fl} value={fl} style={{ background: '#0f172a' }}>
+                      {getTekkenFloorLabel(fl, lang)}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
           </div>
           <div className="combo-list">
             {filteredCombos.length === 0 ? (
@@ -1722,7 +1784,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                     onClick={() => setEditPosition('midscreen')}
                   >
                     <span style={{ fontSize: 12.5, fontWeight: 800 }}>
-                      {t.posMidscreen}
+                      {gameId === 'tekken8' ? t8Ui.openPos : t.posMidscreen}
                     </span>
                   </button>
                   <button
@@ -1732,11 +1794,66 @@ export const MenuView: React.FC<MenuViewProps> = ({
                     onClick={() => setEditPosition('corner')}
                   >
                     <span style={{ fontSize: 12.5, fontWeight: 800 }}>
-                      {t.posCorner}
+                      {gameId === 'tekken8' ? t8Ui.wallPos : t.posCorner}
                     </span>
                   </button>
                 </div>
               </div>
+
+              {gameId === 'tekken8' && (
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 5 }}>
+                      {t8Ui.stageLabel}
+                    </div>
+                    <select
+                      value={editStage}
+                      onChange={(e) => setEditStage(e.target.value)}
+                      style={{
+                        width: '100%',
+                        padding: '7px 10px',
+                        borderRadius: 8,
+                        border: '1px solid rgba(148, 163, 184, 0.35)',
+                        background: 'rgba(15, 23, 42, 0.9)',
+                        color: '#f8fafc',
+                        fontSize: 12.5,
+                      }}
+                    >
+                      <option value="">{t8Ui.stageAny}</option>
+                      {TEKKEN8_STAGES.map((st) => (
+                        <option key={st} value={st}>
+                          {getTekkenStageLabel(st, lang)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 5 }}>
+                      {t8Ui.floorLabel}
+                    </div>
+                    <select
+                      value={editFloor}
+                      onChange={(e) => setEditFloor(e.target.value)}
+                      style={{
+                        width: '100%',
+                        padding: '7px 10px',
+                        borderRadius: 8,
+                        border: '1px solid rgba(148, 163, 184, 0.35)',
+                        background: 'rgba(15, 23, 42, 0.9)',
+                        color: '#f8fafc',
+                        fontSize: 12.5,
+                      }}
+                    >
+                      <option value="">{t8Ui.floorAny}</option>
+                      {TEKKEN8_FLOORS.map((fl) => (
+                        <option key={fl} value={fl}>
+                          {getTekkenFloorLabel(fl, lang)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
 
               <div>
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#94a3b8', marginBottom: 5 }}>
