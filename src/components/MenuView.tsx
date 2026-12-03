@@ -903,9 +903,9 @@ export const MenuView: React.FC<MenuViewProps> = ({
                   >
                     {isLockedChar ? (
                       <Lock size={15} />
-                    ) : gameId === 'sf6' && char.id !== 'fundamentals' ? (
+                    ) : (gameId === 'sf6' || gameId === 'tekken8') && char.id !== 'fundamentals' ? (
                       <img
-                        src={`./avatars/sf6/${char.id}.jpg`}
+                        src={`./avatars/${gameId}/${char.id}.jpg`}
                         alt={char.name}
                         style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                         onError={(e) => {
