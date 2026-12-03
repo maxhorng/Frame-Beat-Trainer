@@ -883,6 +883,7 @@ export const MenuView: React.FC<MenuViewProps> = ({
                       width: 34,
                       height: 34,
                       borderRadius: 9,
+                      overflow: 'hidden',
                       flexShrink: 0,
                       display: 'flex',
                       alignItems: 'center',
@@ -900,7 +901,20 @@ export const MenuView: React.FC<MenuViewProps> = ({
                       textShadow: '0 1px 3px rgba(0,0,0,0.65)',
                     }}
                   >
-                    {isLockedChar ? <Lock size={15} /> : initials}
+                    {isLockedChar ? (
+                      <Lock size={15} />
+                    ) : gameId === 'sf6' && char.id !== 'fundamentals' ? (
+                      <img
+                        src={`./avatars/sf6/${char.id}.jpg`}
+                        alt={char.name}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
+                    ) : (
+                      initials
+                    )}
                   </div>
                   <div style={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
                     <div
