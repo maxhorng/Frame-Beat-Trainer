@@ -186,17 +186,31 @@ body,
   gap: 6px;
   padding: 6px 12px;
   border-radius: 8px;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background:
+    linear-gradient(180deg, rgba(24, 34, 56, 0.78) 0%, rgba(12, 18, 32, 0.90) 100%),
+    url('./assets/ui-panel-tex.jpg') center / cover no-repeat;
   color: var(--text-main);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
-  transition: 0.15s;
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
 }
 
 .btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(56, 189, 248, 0.65);
+  box-shadow:
+    0 0 14px rgba(56, 189, 248, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+.btn-secondary:active {
+  transform: translateY(0);
 }
 
 .win-btn {
@@ -233,13 +247,19 @@ body,
 }
 
 .panel {
-  background: rgba(18, 24, 38, 0.85);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  background:
+    linear-gradient(180deg, rgba(16, 23, 38, 0.80) 0%, rgba(10, 14, 24, 0.90) 100%),
+    url('./assets/ui-panel-tex.jpg') center / cover no-repeat;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 13px;
   padding: 16px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(10px);
 }
 
 .section-label {
@@ -397,20 +417,34 @@ body,
 
 .combo-card {
   padding: 14px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--bg-card);
+  border-radius: 11px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background:
+    linear-gradient(180deg, rgba(22, 31, 52, 0.78) 0%, rgba(12, 18, 32, 0.90) 100%),
+    url('./assets/ui-panel-tex.jpg') center / cover no-repeat;
   cursor: pointer;
-  transition: 0.15s;
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .combo-card:hover {
-  border-color: rgba(255, 255, 255, 0.24);
+  border-color: rgba(56, 189, 248, 0.52);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(125, 211, 252, 0.24);
+  transform: translateY(-1px);
 }
 
 .combo-card.selected {
-  border-color: var(--accent-classic);
-  background: rgba(56, 189, 248, 0.1);
+  border-color: rgba(56, 189, 248, 0.85);
+  background:
+    linear-gradient(135deg, rgba(56, 189, 248, 0.22) 0%, rgba(14, 22, 38, 0.92) 70%),
+    url('./assets/ui-panel-tex.jpg') center / cover no-repeat;
+  box-shadow:
+    0 0 20px rgba(56, 189, 248, 0.22),
+    inset 0 1px 0 rgba(125, 211, 252, 0.38);
 }
 
 .combo-card-top {
@@ -530,24 +564,37 @@ body,
 .btn-start-overlay {
   width: 100%;
   padding: 14px;
-  border-radius: 10px;
-  border: none;
-  background: linear-gradient(135deg, #38bdf8 0%, #6366f1 100%);
-  color: #fff;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(0, 0, 0, 0.18) 100%),
+    url('./assets/ui-btn-primary.jpg') center / cover no-repeat;
+  color: #06101c;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 900;
+  letter-spacing: 0.4px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  box-shadow: 0 6px 20px rgba(56, 189, 248, 0.3);
-  transition: transform 0.12s, filter 0.12s;
+  box-shadow:
+    0 8px 24px rgba(56, 189, 248, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
 }
 
 .btn-start-overlay:hover {
   filter: brightness(1.08);
   transform: translateY(-1px);
+  box-shadow:
+    0 12px 30px rgba(56, 189, 248, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.btn-start-overlay:active {
+  transform: translateY(1px);
 }
 
 .hotkey-hint {
@@ -577,13 +624,19 @@ body,
 .modal-card {
   width: 680px;
   max-height: 85vh;
-  background: #121826;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 14px;
+  background:
+    linear-gradient(180deg, rgba(16, 23, 38, 0.88) 0%, rgba(9, 13, 22, 0.96) 100%),
+    url('./assets/ui-panel-tex.jpg') center / cover no-repeat;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 15px;
   padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(14px);
 }
 
 .modal-header {
